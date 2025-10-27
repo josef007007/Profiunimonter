@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <title>Unimonter — Klimatizace, VZT a elektro | Praha a Středočeský kraj</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Montáž klimatizací, VZT a elektro. Rychlé termíny, čistá práce, záruční i pozáruční servis.">
+  <style>
+    :root{--brand:#0b5fff;--brand2:#0a3ebd;--ok:#10b981;--dark:#0f172a;--gray:#64748b;--lite:#f1f5f9;--white:#fff}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f172a;background:#fff}
+    a{color:var(--brand)} .container{width:min(1140px,92vw);margin:auto}
+    header{position:sticky;top:0;background:rgba(255,255,255,.9);backdrop-filter:saturate(140%) blur(6px);border-bottom:1px solid #e2e8f0;z-index:50}
+    .topbar{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:10px 0}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+    .brand span{color:var(--brand)}
+    .cta-row{display:flex;gap:10px}
+    .btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;font-weight:600;text-decoration:none}
+    .btn-primary{background:var(--brand);color:#fff}
+    .btn-primary:hover{background:var(--brand2)}
+    .btn-ghost{background:#eef2ff;color:var(--brand)}
+    .hero{padding:42px 0 28px;background:linear-gradient(180deg,#f8fbff,transparent)}
+    .hero-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}
+    .hero h1{font-size:clamp(28px,4.2vw,40px);margin:8px 0 10px}
+    .hero p{color:var(--gray);margin:0 0 18px}
+    .badges{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+    .badge{background:#e2fbe8;color:#065f46;border-radius:8px;padding:8px 10px;font-size:14px}
+    .trust{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
+    .trust .card{background:var(--lite);border-radius:12px;padding:14px}
+    .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+    .services .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px}
+    .services h3{margin:6px 0 8px}
+    .logos{display:flex;gap:18px;flex-wrap:wrap;align-items:center;opacity:.8}
+    .section{padding:26px 0}
+    .section h2{font-size:22px;margin:0 0 14px}
+    .review{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px}
+    .areas{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .area{background:var(--lite);border-radius:10px;padding:10px}
+    .faq details{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px}
+    form{display:grid;gap:10px}
+    input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
+    .footer{background:#0b1220;color:#cbd5e1;padding:22px 0;margin-top:24px}
+    @media (max-width:960px){
+      .hero-grid{grid-template-columns:1fr}
+      .grid{grid-template-columns:repeat(2,1fr)}
+      .areas{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container topbar">
+    <div class="brand">Unimonter <span>HVAC</span></div>
+    <nav class="cta-row">
+      <a class="btn btn-ghost" href="#form">Nezávazná poptávka</a>
+      <a class="btn btn-primary" href="tel:+420XXXXXXXX">Zavolat</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <h1>Klimatizace, VZT a elektro v Praze a Středočeském kraji — montáž, servis, údržba</h1>
+        <p>Návrh řešení do 24 hodin, čistá montáž a záruční i pozáruční péče vlastních techniků.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#form">Nezávazná poptávka dnes</a>
+          <a class="btn btn-ghost" href="#form">Objednat servis hned</a>
+        </div>
+        <div class="badges">
+          <span class="badge">Hodnocení ★★★★★</span>
+          <span class="badge">8+ let praxe</span>
+          <span class="badge">Rychlý dojezd</span>
+        </div>
+      </div>
+      <div>
+        <div class="trust">
+          <div class="card"><strong>3 200+</strong><br>instalací a servisů</div>
+          <div class="card"><strong>98%</strong><br>spokojenost zákazníků</div>
+          <div class="card"><strong>24/7</strong><br>linka pro poruchy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section services">
+    <div class="container">
+      <h2>Naše služby</h2>
+      <div class="grid">
+        <div class="card"><h3>Montáž klimatizace</h3><p>Návrh výkonu, dodávka a čistá instalace, předání a zaškolení.</p><a class="btn btn-ghost" href="#form">Poptat</a></div>
+        <div class="card"><h3>Servis a opravy</h3><p>Diagnostika, doplnění chladiva, opravy a výměny dílů.</p><a class="btn btn-ghost" href="#form">Objednat</a></div>
+        <div class="card"><h3>Údržba a čištění</h3><p>Pravidelná péče, dezinfekce a nižší spotřeba energie.</p><a class="btn btn-ghost" href="#form">Domluvit</a></div>
+        <div class="card"><h3>Tepelná čerpadla</h3><p>Bivalentní systémy a sezónní optimalizace.</p><a class="btn btn-ghost" href="#form">Poptat</a></div>
+        <div class="card"><h3>Vzduchotechnika</h3><p>Rekuperace, rozvody a měření a regulace.</p><a class="btn btn-ghost" href="#form">Poptat</a></div>
+        <div class="card"><h3>Elektro</h3><p>Rozvody, jištění, revize a přípravy pro HVAC.</p><a class="btn btn-ghost" href="#form">Poptat</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2>Značky a certifikace</h2>
+      <div class="logos">
+        <img src="/assets/daikin.svg" alt="Daikin" height="26">
+        <img src="/assets/lg.svg" alt="LG" height="26">
+        <img src="/assets/toshiba.svg" alt="Toshiba" height="26">
+        <img src="/assets/panasonic.svg" alt="Panasonic" height="26">
+        <img src="/assets/midea.svg" alt="Midea" height="26">
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2>Recenze zákazníků</h2>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="review">„Skvělá práce, čistá montáž a rychlý termín.“ — Petra, Praha 4</div>
+        <div class="review">„Servis do 48 hodin, jednotka opět šlape jako nová.“ — Martin, Benešov</div>
+        <div class="review">„Profesionální přístup od návrhu po předání.“ — Lucie, Říčany</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2>Servisní oblasti</h2>
+      <div class="areas">
+        <div class="area">Praha 1–10</div>
+        <div class="area">Praha‑východ</div>
+        <div class="area">Praha‑západ</div>
+        <div class="area">Benešov</div>
+        <div class="area">Kolín</div>
+        <div class="area">Kutná Hora</div>
+        <div class="area">Nymburk</div>
+        <div class="area">Stříbrná Skalice a okolí</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section faq">
+    <div class="container">
+      <h2>Často se ptáte</h2>
+      <details><summary>Kolik stojí montáž splitu v bytě 2+kk?</summary><p>Cenově obvykle 25–45 tis. Kč dle délky trasy, značky a příslušenství.</p></details>
+      <details><summary>Jak rychle přijedete?</summary><p>Praha a okolí typicky 1–3 pracovní dny, havárie prioritně.</p></details>
+    </div>
+  </section>
+
+  <section id="form" class="section" style="background:#f8fafc">
+    <div class="container">
+      <h2>Nezávazná poptávka</h2>
+      <form method="post" action="">
+        <input type="text" name="jmeno" placeholder="Jméno a příjmení" required>
+        <input type="tel" name="telefon" placeholder="Telefon" required>
+        <input type="text" name="lokalita" placeholder="Lokalita/PSČ" required>
+        <select name="sluzba" required>
+          <option value="">Vyberte službu</option>
+          <option>Montáž klimatizace</option>
+          <option>Servis/oprava</option>
+          <option>Údržba/čištění</option>
+          <option>Tepelné čerpadlo</option>
+          <option>Vzduchotechnika</option>
+          <option>Elektro</option>
+        </select>
+        <textarea name="popis" rows="4" placeholder="Stručně popište potřebu (volitelně)"></textarea>
+        <button class="btn btn-primary" type="submit">Odeslat poptávku</button>
+      </form>
+      <p style="color:#64748b;font-size:14px;margin-top:8px">Odesláním souhlasíte se zpracováním údajů pro účely vyřízení poptávky.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div>Unimonter s.r.o. • IČ: 00000000</div>
+      <div>Kontakt: +420 XXX XXX XXX • info@unimonter.cz</div>
+      <div>© Unimonter</div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
