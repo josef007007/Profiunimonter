@@ -40,14 +40,16 @@ jobs:
           $tool = (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe","$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           $work = switch -Wildcard ('${{ matrix.co }}') {
             'kontrola*' { "`"$tool`" -Scan -ScanType 1" }
-            'aplikace*' { "chcp 65001`r`nset KLIMAMONSTER_JEDNORAZOVY_POCITAC=1`r`nset KLIMAMONSTER_KROK=rychlá`r`nset KLIMAMONSTER_ZAZNAMY=$env:KLIMAMONSTER_ZAZNAMY`r`n`"$((Get-Command dotnet).Source)`" test pc-cistic/tests -c Release --no-build --filter `"FullyQualifiedName~ChosenStepsKeepMachineAlive`"" }
+            'aplikace*' { "set KLIMAMONSTER_JEDNORAZOVY_POCITAC=1`r`nset KLIMAMONSTER_KROK=rychl`r`nset KLIMAMONSTER_ZAZNAMY=$env:KLIMAMONSTER_ZAZNAMY`r`n`"$((Get-Command dotnet).Source)`" test pc-cistic/tests -c Release --no-build --filter `"FullyQualifiedName~ChosenStepsKeepMachineAlive`"" }
             default { 'ping -n 600 127.0.0.1 >nul' }
           }
           [IO.File]::WriteAllText("$env:RUNNER_TEMP\prace.cmd", "@echo off`r`n$work`r`necho Konec, kod %errorlevel% v %time%`r`n")
-          $made = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c `"$env:RUNNER_TEMP\prace.cmd`" > `"$out`" 2>&1"; CurrentDirectory = $env:GITHUB_WORKSPACE }
+          $made = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd.exe /c $env:RUNNER_TEMP\prace.cmd > $out 2>&1"; CurrentDirectory = $env:GITHUB_WORKSPACE }
           "$($made.ProcessId)" | Set-Content "$env:RUNNER_TEMP\pid.txt"
           "Spuštěno: $($made.ReturnValue), proces $($made.ProcessId)" | Set-Content "$env:RUNNER_TEMP\prubeh.txt"
           "$([DateTime]::UtcNow.ToString('o'))" | Set-Content "$env:RUNNER_TEMP\start.txt"
+          Start-Sleep 8
+          if (-not (Get-Process -Id $made.ProcessId -ErrorAction SilentlyContinue)) { throw "Práce na pozadí neběží: $(Get-Content $out -Raw)" }
       - name: minuta 01
         run: |
           $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
