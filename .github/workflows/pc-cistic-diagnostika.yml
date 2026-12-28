@@ -1,4 +1,4 @@
-# Dočasné: hledá krok, po kterém počítač bez výjimek v Defenderu přestane odpovídat.
+# Dočasné: proč se počítač odmlčí při rychlé kontrole Defenderu, když nemá výjimky.
 name: Diagnostika
 
 on:
@@ -13,35 +13,50 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        krok: ["nic", "Bod obnovení", "Dočasné", "Mezipaměť", "Hlášení", "Koš", "rychlá", "druhá", "Zbytečné", "Stažené", "Staré", "Napájení", "Animace", "Optimalizace", "Pravidelná", "vse"]
-    name: ${{ matrix.krok }}
+        include:
+          - { nazev: s-vyjimkami, sekund: 240, pua: 0, vyjimky: vsechny }
+          - { nazev: bez-programu, sekund: 240, pua: 0, vyjimky: zadne }
+          - { nazev: bez-programu-2, sekund: 240, pua: 0, vyjimky: zadne }
+          - { nazev: bez-programu-pua, sekund: 240, pua: 1, vyjimky: zadne }
+          - { nazev: zrusit-po-10, sekund: 10, pua: 0, vyjimky: zadne }
+          - { nazev: zrusit-po-25, sekund: 25, pua: 0, vyjimky: zadne }
+          - { nazev: zrusit-po-50, sekund: 50, pua: 0, vyjimky: zadne }
+          - { nazev: vyjimka-pro-agenta, sekund: 240, pua: 0, vyjimky: agent }
+    name: ${{ matrix.nazev }}
     runs-on: windows-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: pc-cistic
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Sestavení
-        run: dotnet build tests -c Release
-      - name: Krok
-        env:
-          KLIMAMONSTER_JEDNORAZOVY_POCITAC: '1'
-          KLIMAMONSTER_KROK: ${{ matrix.krok }}
-          KLIMAMONSTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
-        run: dotnet test tests -c Release --no-build --filter "FullyQualifiedName~ChosenStepsKeepMachineAlive" --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
-      - name: Výpis výsledků
-        if: always()
+      - name: Rychlá kontrola jen nástroji Windows
+        shell: pwsh
         run: |
-          function Note($kind, $title, $text) {
-            $text = $text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
-            Write-Host "::$kind title=$title::$text"
+          $log = [Collections.Generic.List[string]]::new()
+          $p = Get-MpPreference
+          $log.Add("Výjimky: $($p.ExclusionPath -join ', ') | $($p.ExclusionProcess -join ', ')")
+          $foreign = Get-Process | Where-Object { $_.Path -and $_.Path -notlike 'C:\Windows\*' } | Select-Object -ExpandProperty Path -Unique
+          $log.Add("Cizí procesy: $($foreign -join '; ')")
+          if ('${{ matrix.vyjimky }}' -eq 'agent') { Add-MpPreference -ExclusionPath $foreign; Add-MpPreference -ExclusionProcess $foreign }
+          if ('${{ matrix.vyjimky }}' -ne 'vsechny') { Remove-MpPreference -ExclusionPath $p.ExclusionPath }
+          if (${{ matrix.pua }}) { Set-MpPreference -PUAProtection Enabled }
+          Start-Sleep 5
+          $log.Add("Výjimky teď: $((Get-MpPreference).ExclusionPath -join ', ')")
+          $tool = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+          if (-not $tool) { $tool = Get-Item "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          $before = Get-Process | Group-Object Name | ForEach-Object Name
+          $watch = [Diagnostics.Stopwatch]::StartNew()
+          $scan = Start-Process $tool.FullName '-Scan -ScanType 1' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:RUNNER_TEMP\scan.txt"
+          while (-not $scan.HasExited -and $watch.Elapsed.TotalSeconds -lt ${{ matrix.sekund }}) {
+            $os = Get-CimInstance Win32_OperatingSystem
+            $cpu = (Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
+            $tcp = [Net.Sockets.TcpClient]::new()
+            try { $net = $tcp.ConnectAsync('github.com', 443).Wait(3000) } catch { $net = $_.Exception.InnerException.Message } finally { $tcp.Dispose() }
+            $gone = $before | Where-Object { $_ -notin (Get-Process).Name }
+            $log.Add(('{0,4:0} s: procesor {1} %, volná paměť {2:0} MB, síť {3}, zmizelo: {4}' -f $watch.Elapsed.TotalSeconds, $cpu, ($os.FreePhysicalMemory / 1024), $net, ($gone -join ', ')))
+            Start-Sleep 4
           }
-          [xml]$trx = Get-Content "$env:GITHUB_WORKSPACE\vysledky\testy.trx"
-          $failed = $trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed'
-          Note notice 'Testy' ($trx.TestRun.ResultSummary.Counters | Select-Object total, passed, failed | Out-String)
-          if ($failed) {
-            Note error 'Neúspěšné testy' (($failed | ForEach-Object { $_.testName + "`n" + $_.Output.ErrorInfo.Message + "`n" + $_.Output.ErrorInfo.StackTrace }) -join "`n`n")
-          }
-          Get-ChildItem "$env:GITHUB_WORKSPACE\vysledky\zaznamy\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { Note notice $_.BaseName (Get-Content $_ -Raw) }
+          if ($scan.HasExited) { $log.Add("Kontrola skončila po $([int]$watch.Elapsed.TotalSeconds) s") }
+          else { $log.Add('Ruším kontrolu.'); & $tool.FullName -Scan -Cancel | Out-Null }
+          $log.Add((Get-Content "$env:RUNNER_TEMP\scan.txt" -Raw))
+          $log.Add((Get-MpThreat | Select-Object ThreatName, IsActive, Resources | Format-List | Out-String -Width 300))
+          $log.Add((Get-MpThreatDetection | Select-Object ProcessName, Resources, CleaningActionID, ActionSuccess | Format-List | Out-String -Width 300))
+          $text = ($log -join "`n") -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+          Write-Host "::notice title=krok::$text"
