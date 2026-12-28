@@ -61,7 +61,7 @@ namespace UnimonterCistic.Ui
             progressPage.UndoRequested += Undo;
             progressPage.StopRequested += cancel.Cancel;
             progressPage.CloseRequested += Close;
-            progressPage.OpenReportRequested += () => Process.Start("notepad.exe", "\"" + report.FilePath + "\"");
+            progressPage.OpenReportRequested += () => Process.Start(Proc.System32("notepad.exe"), "\"" + report.FilePath + "\"");
             progressPage.RestartRequested += Restart;
         }
 
