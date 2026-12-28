@@ -80,7 +80,7 @@ namespace KlimaMonsterCistic.Tests
         [DisposableMachineFact]
         public void DefenderFindsAndRemovesTestVirus()
         {
-            if (!Malware.DefenderRuns())
+            if (!Malware.WaitForDefender(TimeSpan.FromMinutes(2), CancellationToken.None))
             {
                 Note("defender", "Defender na tomto počítači neběží, nález se neověřil.");
                 Assert.Equal(StepState.Warning, Malware.Defender(Context(), ScanKind.Quick, false).State);
@@ -89,8 +89,10 @@ namespace KlimaMonsterCistic.Tests
             // Počítače GitHubu mají z kontroly vyloučené celé disky. Aplikace na to musí upozornit.
             var excluded = Malware.Exclusions();
             var before = Malware.Defender(Context(), false, "-ScanType 3 -File \"" + Environment.SystemDirectory + "\\drivers\\etc\"", TimeSpan.FromMinutes(20));
-            Assert.Equal(excluded.Count > 0, before.Details.Any(d => d.StartsWith("Nekontroluje se: ")));
-            Assert.Equal(excluded.Count > 0 ? StepState.Warning : StepState.Done, before.State);
+            var beforeText = before.State + ": " + before.Summary + "\n" + string.Join("\n", before.Details);
+            Assert.True(excluded != null, "Výjimky nejdou přečíst.");
+            Assert.True(excluded.Count > 0 == before.Details.Any(d => d.StartsWith("Nekontroluje se: ")), beforeText);
+            Assert.True(before.State == (excluded.Count > 0 ? StepState.Warning : StepState.Done), beforeText);
             var cleared = Proc.PowerShell("$p = Get-MpPreference; if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
                 "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
                 "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
@@ -113,7 +115,7 @@ namespace KlimaMonsterCistic.Tests
                 var result = Malware.Defender(Context(), round == 1, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
                 if (result.Threats < 1 || result.State != StepState.Done || File.Exists(file)) failures++;
                 log += "\n\nPokus " + round + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
-                    watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions()) +
+                    watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions() ?? new List<string> { "nejdou přečíst" }) +
                     "\n" + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details);
             }
             Note("defender", log);

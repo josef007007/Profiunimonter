@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -156,6 +157,7 @@ namespace KlimaMonsterCistic.Tests
         private static async Task Save(Form form, string name)
         {
             await Task.Delay(250);
+            await AssertCalm(name);
             AssertDark(form, name);
             var folder = Environment.GetEnvironmentVariable("KLIMAMONSTER_SNIMKY");
             if (string.IsNullOrEmpty(folder)) return;
@@ -165,6 +167,21 @@ namespace KlimaMonsterCistic.Tests
                 if (Type.GetType("Mono.Runtime") == null) form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
                 else using (var screen = Graphics.FromImage(image)) screen.CopyFromScreen(form.Location, Point.Empty, form.Size);
                 image.Save(Path.Combine(folder, name + ".png"));
+            }
+        }
+
+        /// <summary>Okno, ve kterém se nic neděje, nesmí zatěžovat procesor ani ukrajovat paměť.</summary>
+        private static async Task AssertCalm(string name)
+        {
+            if (Type.GetType("Mono.Runtime") != null) return;
+            using (var process = Process.GetCurrentProcess())
+            {
+                var cpu = process.TotalProcessorTime;
+                await Task.Delay(500);
+                process.Refresh();
+                var busy = (process.TotalProcessorTime - cpu).TotalMilliseconds;
+                var memory = process.PrivateMemorySize64 >> 20;
+                Assert.True(busy < 250 && memory < 600, name + ": za půl sekundy " + busy + " ms procesoru, paměť " + memory + " MB.");
             }
         }
 
@@ -208,6 +225,7 @@ namespace KlimaMonsterCistic.Tests
                 Application.Run(context);
             });
             thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true; // zaseknuté okno nesmí držet celý testovací proces
             thread.Start();
             Assert.True(thread.Join(TimeSpan.FromMinutes(2)), "Test okna nedoběhl.");
             error?.Throw();

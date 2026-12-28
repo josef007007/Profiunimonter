@@ -14,8 +14,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-11-arm]
+        # Části na sobě nezávisí a každá má vlastní čistý počítač. Poslední bere všechno, co nevybraly předchozí.
+        cast:
+          - { nazev: okno, testy: 'FullyQualifiedName~WindowTests' }
+          - { nazev: malware, testy: 'FullyQualifiedName~DefenderFindsAndRemovesTestVirus' }
+          - { nazev: cely-beh, testy: 'FullyQualifiedName~WholePlanRunsUnattended' }
+          - { nazev: ostatni, testy: 'FullyQualifiedName!~WindowTests&FullyQualifiedName!~DefenderFindsAndRemovesTestVirus&FullyQualifiedName!~WholePlanRunsUnattended' }
+    name: ${{ matrix.cast.nazev }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -29,7 +36,7 @@ jobs:
           KLIMAMONSTER_JEDNORAZOVY_POCITAC: '1'
           KLIMAMONSTER_SNIMKY: ${{ github.workspace }}\vysledky\snimky
           KLIMAMONSTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
-        run: dotnet test tests -c Release --no-build --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
+        run: dotnet test tests -c Release --no-build --filter "${{ matrix.cast.testy }}" --logger "console;verbosity=normal" --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
       - name: Výpis výsledků
         if: always()
         run: |
@@ -43,11 +50,11 @@ jobs:
           if ($failed) {
             Note error 'Neúspěšné testy' (($failed | ForEach-Object { $_.testName + "`n" + $_.Output.ErrorInfo.Message + "`n" + $_.Output.ErrorInfo.StackTrace }) -join "`n`n")
           }
-          Get-ChildItem "$env:GITHUB_WORKSPACE\vysledky\zaznamy\*.txt" | ForEach-Object { Note notice $_.BaseName (Get-Content $_ -Raw) }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\vysledky\zaznamy\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { Note notice $_.BaseName (Get-Content $_ -Raw) }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: KlimaMonsterCistic-${{ matrix.os }}
+          name: KlimaMonsterCistic-${{ matrix.cast.nazev }}-${{ matrix.os }}
           path: |
             pc-cistic/src/bin/Release/net48/KlimaMonsterCistic.exe
             vysledky/

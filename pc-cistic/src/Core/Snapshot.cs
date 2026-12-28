@@ -33,8 +33,11 @@ namespace KlimaMonsterCistic.Core
                 () => s.Programs = Core.Programs.Load(s.User),
                 () => s.StoreApps = Core.StoreApps.Load(s.User, cancel),
                 () => s.Startup = Core.Startup.Load(s.User),
-                () => s.DefenderRuns = Malware.DefenderRuns(),
-                () => s.OtherAntiviruses = Malware.OtherAntiviruses(),
+                () =>
+                {
+                    s.OtherAntiviruses = Malware.OtherAntiviruses();
+                    s.DefenderRuns = Malware.WaitForDefender(TimeSpan.FromSeconds(s.OtherAntiviruses.Count > 0 ? 0 : 15), cancel);
+                },
                 () => s.WeeklyMaintenance = Schedule.Exists);
 
             var battery = SystemInformation.PowerStatus.BatteryChargeStatus;
