@@ -1,0 +1,47 @@
+# Dočasné: hledá krok, po kterém počítač bez výjimek v Defenderu přestane odpovídat.
+name: Diagnostika
+
+on:
+  push:
+    paths: ['.github/workflows/pc-cistic-diagnostika.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  krok:
+    strategy:
+      fail-fast: false
+      matrix:
+        krok: ["nic", "Bod obnovení", "Dočasné", "Mezipaměť", "Hlášení", "Koš", "rychlá", "druhá", "Zbytečné", "Stažené", "Staré", "Napájení", "Animace", "Optimalizace", "Pravidelná", "vse"]
+    name: ${{ matrix.krok }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: pc-cistic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sestavení
+        run: dotnet build tests -c Release
+      - name: Krok
+        env:
+          KLIMAMONSTER_JEDNORAZOVY_POCITAC: '1'
+          KLIMAMONSTER_KROK: ${{ matrix.krok }}
+          KLIMAMONSTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
+        run: dotnet test tests -c Release --no-build --filter "FullyQualifiedName~ChosenStepsKeepMachineAlive" --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
+      - name: Výpis výsledků
+        if: always()
+        run: |
+          function Note($kind, $title, $text) {
+            $text = $text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+            Write-Host "::$kind title=$title::$text"
+          }
+          [xml]$trx = Get-Content "$env:GITHUB_WORKSPACE\vysledky\testy.trx"
+          $failed = $trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed'
+          Note notice 'Testy' ($trx.TestRun.ResultSummary.Counters | Select-Object total, passed, failed | Out-String)
+          if ($failed) {
+            Note error 'Neúspěšné testy' (($failed | ForEach-Object { $_.testName + "`n" + $_.Output.ErrorInfo.Message + "`n" + $_.Output.ErrorInfo.StackTrace }) -join "`n`n")
+          }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\vysledky\zaznamy\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { Note notice $_.BaseName (Get-Content $_ -Raw) }

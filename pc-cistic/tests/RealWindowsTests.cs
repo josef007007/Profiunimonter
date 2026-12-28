@@ -93,15 +93,12 @@ namespace KlimaMonsterCistic.Tests
             Assert.True(excluded != null, "Výjimky nejdou přečíst.");
             Assert.True(excluded.Count > 0 == before.Details.Any(d => d.StartsWith("Nekontroluje se: ")), beforeText);
             Assert.True(before.State == (excluded.Count > 0 ? StepState.Warning : StepState.Done), beforeText);
-            var cleared = Proc.PowerShell("$p = Get-MpPreference; if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
-                "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
-                "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
-            Assert.True(cleared.Ok, cleared.Output);
+            var waited = RemoveExclusions();
 
             // EICAR: neškodný soubor, na který podle dohody výrobců reaguje každý antivirus.
             // Opakuje se, protože jeden nález by mohl být náhoda.
             var log = "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary +
-                "\n" + WaitUntilScanned(Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test-1"));
+                "\n" + waited;
             var failures = 0;
             for (var round = 1; round <= 4; round++)
             {
@@ -124,10 +121,17 @@ namespace KlimaMonsterCistic.Tests
         }
 
         /// <summary>
-        /// Odebraná výjimka zmizí z nastavení hned, ale ptáme se Defenderu, jestli už podle ní opravdu nejedná.
+        /// Počítače GitHubu mají z kontroly vyloučené celé disky, domácí počítače ne.
+        /// Odebraná výjimka zmizí z nastavení hned, proto se ptáme Defenderu, jestli už podle ní opravdu nejedná.
         /// </summary>
-        private static string WaitUntilScanned(string path)
+        private static string RemoveExclusions()
         {
+            var cleared = Proc.PowerShell("$p = Get-MpPreference; if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
+                "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
+                "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
+            Assert.True(cleared.Ok, cleared.Output);
+            var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "kontrola-vyjimek");
+            Directory.CreateDirectory(path);
             var log = "";
             for (var watch = Stopwatch.StartNew(); ; Thread.Sleep(1000))
             {
@@ -138,8 +142,7 @@ namespace KlimaMonsterCistic.Tests
             }
         }
 
-        [DisposableMachineFact]
-        public void WholePlanRunsUnattended()
+        private static Plan WholePlan()
         {
             var s = Snapshot.Load(CancellationToken.None);
             var plan = Plan.Maintenance();
@@ -147,6 +150,30 @@ namespace KlimaMonsterCistic.Tests
             plan.StoreApps = s.StoreApps;
             plan.Startup = s.Startup.Where(i => i.Recommended).ToList();
             plan.WeeklyMaintenance = true;
+            return plan;
+        }
+
+        /// <summary>Hledání kroku, po kterém počítač bez výjimek v Defenderu přestane odpovídat.</summary>
+        [DisposableMachineFact]
+        public void ChosenStepsKeepMachineAlive()
+        {
+            var chosen = Environment.GetEnvironmentVariable("KLIMAMONSTER_KROK");
+            if (string.IsNullOrEmpty(chosen)) return;
+            var log = RemoveExclusions();
+            var plan = WholePlan();
+            var steps = plan.Steps().Where(s => chosen == "vse" || s.Title.Contains(chosen)).ToList();
+            log += Engine.Run(plan, User, steps, _ => { }, _ => { }, CancellationToken.None);
+            Thread.Sleep(TimeSpan.FromMinutes(3)); // jestli se stroj odmlčí, tahle úloha nikdy neskončí
+            log += Proc.PowerShell("Get-MpThreat | Select-Object ThreatName, IsActive, Resources | Format-List | Out-String -Width 300; " +
+                "Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 40 | ForEach-Object { '' + $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Id + ' ' + ($_.Message -split [Environment]::NewLine)[0] }",
+                TimeSpan.FromMinutes(2), CancellationToken.None).Output;
+            Note("krok", log);
+        }
+
+        [DisposableMachineFact]
+        public void WholePlanRunsUnattended()
+        {
+            var plan = WholePlan();
 
             var watch = Stopwatch.StartNew();
             var times = new List<string>();
