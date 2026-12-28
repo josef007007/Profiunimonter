@@ -1,4 +1,4 @@
-# Dočasné: proč se počítač odmlčí při rychlé kontrole Defenderu, když nemá výjimky.
+# Dočasné: jak dlouho trvá rychlá kontrola Defenderu bez výjimek a jestli při ní počítač zůstává naživu.
 name: Diagnostika
 
 on:
@@ -13,55 +13,212 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { nazev: a, sekund: 200, pua: 0, vyjimky: zadne }
-          - { nazev: b, sekund: 200, pua: 0, vyjimky: zadne }
-          - { nazev: c, sekund: 200, pua: 0, vyjimky: zadne }
-          - { nazev: d, sekund: 200, pua: 0, vyjimky: zadne }
-          - { nazev: zrusit-po-65, sekund: 65, pua: 0, vyjimky: zadne }
-          - { nazev: zrusit-po-75, sekund: 75, pua: 0, vyjimky: zadne }
-          - { nazev: s-vyjimkami-2, sekund: 200, pua: 0, vyjimky: vsechny }
-    name: ${{ matrix.nazev }}
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - name: Rychlá kontrola jen nástroji Windows
+        os: [windows-latest, windows-11-arm]
+        co: [kontrola, kontrola-2, aplikace, aplikace-2, klid]
+    name: ${{ matrix.co }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
         shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sestavení
+        if: startsWith(matrix.co, 'aplikace')
+        run: dotnet build pc-cistic/tests -c Release
+      - name: Start
+        env:
+          KLIMAMONSTER_JEDNORAZOVY_POCITAC: '1'
+          KLIMAMONSTER_KROK: rychlá
+          KLIMAMONSTER_ZAZNAMY: ${{ github.workspace }}\zaznamy
         run: |
-          $log = [Collections.Generic.List[string]]::new()
-          $p = Get-MpPreference
-          $log.Add("Výjimky: $($p.ExclusionPath -join ', ') | $($p.ExclusionProcess -join ', ')")
-          $foreign = Get-Process | Where-Object { $_.Path -and $_.Path -notlike 'C:\Windows\*' } | Select-Object -ExpandProperty Path -Unique
-          $log.Add("Cizí procesy: $($foreign -join '; ')")
-          if ('${{ matrix.vyjimky }}' -eq 'agent') { Add-MpPreference -ExclusionPath $foreign; Add-MpPreference -ExclusionProcess $foreign }
-          if ('${{ matrix.vyjimky }}' -ne 'vsechny') { Remove-MpPreference -ExclusionPath $p.ExclusionPath }
-          if (${{ matrix.pua }}) { Set-MpPreference -PUAProtection Enabled }
+          $env:RUNNER_TRACKING_ID = ''
+          Remove-MpPreference -ExclusionPath (Get-MpPreference).ExclusionPath
           Start-Sleep 5
-          $log.Add("Výjimky teď: $((Get-MpPreference).ExclusionPath -join ', ')")
-          $tool = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
-          if (-not $tool) { $tool = Get-Item "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
-          $before = Get-Process | Group-Object Name | ForEach-Object Name
-          $watch = [Diagnostics.Stopwatch]::StartNew()
-          $scan = Start-Process $tool.FullName '-Scan -ScanType 1' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:RUNNER_TEMP\scan.txt"
-          $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-          $states = @{}
-          while (-not $scan.HasExited -and $watch.Elapsed.TotalSeconds -lt ${{ matrix.sekund }}) {
-            foreach ($s in Get-Service) {
-              if ($states[$s.Name] -and $states[$s.Name] -ne "$($s.Status)") { $log.Add(('{0,4:0} s: služba {1} {2} -> {3}' -f $watch.Elapsed.TotalSeconds, $s.Name, $states[$s.Name], $s.Status)) }
-              $states[$s.Name] = "$($s.Status)"
-            }
-            Start-Sleep -Milliseconds 700
-          }
-          $log.Add("Start systému: $boot, teď $(Get-Date)")
-          $log.Add("Defender: $((Get-Service WinDefend).Status), vypínání: $([Environment]::HasShutdownStarted)")
-          foreach ($name in 'System', 'Application', 'Microsoft-Windows-Windows Defender/Operational') {
-            $log.Add("== $name")
-            Get-WinEvent -LogName $name -MaxEvents 12 | ForEach-Object { $log.Add("$($_.TimeCreated.ToString('HH:mm:ss')) $($_.ProviderName) $($_.Id) $((($_.Message -split "`n")[0..3] -join ' ') -replace '\s+', ' ')") }
-          }
-          if ($scan.HasExited) { $log.Add("Kontrola skončila po $([int]$watch.Elapsed.TotalSeconds) s") }
-          else { $log.Add('Ruším kontrolu.'); & $tool.FullName -Scan -Cancel | Out-Null }
-          $log.Add((Get-Content "$env:RUNNER_TEMP\scan.txt" -Raw))
-          $log.Add((Get-MpThreat | Select-Object ThreatName, IsActive, Resources | Format-List | Out-String -Width 300))
-          $log.Add((Get-MpThreatDetection | Select-Object ProcessName, Resources, CleaningActionID, ActionSuccess | Format-List | Out-String -Width 300))
-          $text = ($log -join "`n") -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
-          Write-Host "::notice title=krok::$text"
+          $out = "$env:RUNNER_TEMP\vystup.txt"
+          if ('${{ matrix.co }}' -like 'kontrola*') { $p = Start-Process (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe","$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName '-Scan -ScanType 1' -PassThru -WindowStyle Hidden -RedirectStandardOutput $out }
+          elseif ('${{ matrix.co }}' -like 'aplikace*') { $p = Start-Process dotnet 'test pc-cistic/tests -c Release --no-build --filter "FullyQualifiedName~ChosenStepsKeepMachineAlive"' -PassThru -WindowStyle Hidden -RedirectStandardOutput $out }
+          else { $p = Start-Process pwsh '-Command Start-Sleep 600' -PassThru -WindowStyle Hidden -RedirectStandardOutput $out }
+          "$($p.Id)" | Set-Content "$env:RUNNER_TEMP\pid.txt"
+          "$([DateTime]::UtcNow.ToString('o'))" | Set-Content "$env:RUNNER_TEMP\start.txt"
+      - name: minuta 01
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 02
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 03
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 04
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 05
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 06
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 07
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 08
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 09
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 10
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 11
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 12
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 13
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 14
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 15
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 16
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 17
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 18
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 19
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 20
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 21
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 22
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 23
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 24
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: minuta 25
+        run: |
+          $id = [int](Get-Content "$env:RUNNER_TEMP\pid.txt")
+          for ($i = 0; $i -lt 12 -and (Get-Process -Id $id -ErrorAction SilentlyContinue); $i++) { Start-Sleep 5 }
+          $s = [int]([DateTime]::UtcNow - [DateTime]::Parse((Get-Content "$env:RUNNER_TEMP\start.txt")).ToUniversalTime()).TotalSeconds
+          $runs = [bool](Get-Process -Id $id -ErrorAction SilentlyContinue)
+          "$s s: běží $runs, procesor $((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average), volno MB $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)), Defender $((Get-Service WinDefend).Status)" | Add-Content "$env:RUNNER_TEMP\prubeh.txt"
+      - name: Souhrn
+        if: always()
+        run: |
+          $text = @(Get-Content "$env:RUNNER_TEMP\prubeh.txt"; Get-Content "$env:RUNNER_TEMP\vystup.txt" -ErrorAction SilentlyContinue; Get-Content "zaznamy\krok.txt" -ErrorAction SilentlyContinue | Select-Object -First 20;
+            Get-MpThreatDetection | Select-Object ProcessName, Resources, ActionSuccess | Format-List | Out-String -Width 300) -join "`n"
+          Write-Host "::notice title=krok::$($text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')"
