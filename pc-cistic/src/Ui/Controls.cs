@@ -11,7 +11,7 @@ namespace KlimaMonsterCistic.Ui
     internal sealed class Header : Control
     {
         private string status = "Zjišťuji stav počítače…";
-        private string disk = "";
+        private string disk = "", diskShort = "";
         private double used = -1;
 
         public Header()
@@ -30,6 +30,7 @@ namespace KlimaMonsterCistic.Ui
         public void ShowDisk(string drive, long free, long total)
         {
             disk = "Disk " + drive + " má volno " + Format.Size(free) + " z " + Format.Size(total);
+            diskShort = "Volno " + Format.Size(free);
             used = total > 0 ? 1 - (double)free / total : -1;
             Invalidate();
         }
@@ -61,7 +62,8 @@ namespace KlimaMonsterCistic.Ui
             using (var line = new SolidBrush(Theme.Brand)) g.FillRectangle(line, 0, Height - Theme.Px(3), Width, Theme.Px(3));
             if (used < 0) return;
 
-            Theme.DrawLine(g, disk, Theme.Text(9.5f), new Rectangle(gaugeLeft, Theme.Px(26), gauge, Theme.Px(20)), Theme.Ink);
+            var fits = Theme.TextSize(disk, Theme.Text(9.5f)).Width <= gauge;
+            Theme.DrawLine(g, fits ? disk : diskShort, Theme.Text(9.5f), new Rectangle(gaugeLeft, Theme.Px(26), gauge, Theme.Px(20)), Theme.Ink);
             var bar = new RectangleF(gaugeLeft, Theme.Px(50), gauge, Theme.Px(10));
             Theme.Fill(g, bar, Theme.Px(5), Theme.Tint);
             bar.Width = Math.Max(bar.Height, (float)(bar.Width * used));
