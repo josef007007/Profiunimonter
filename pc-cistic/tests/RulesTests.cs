@@ -87,6 +87,13 @@ namespace KlimaMonsterCistic.Tests
         [InlineData("", false)]
         public void ReadsScanVerdict(string output, bool expected) => Assert.Equal(expected, Malware.ReportsThreats(output));
 
+        [Theory]
+        [InlineData(2, "CmdTool: Failed with hr = 0x800106ba. Check C:\\x\\MpCmdRun.log for more information", true)]
+        [InlineData(2, "CmdTool: Failed with hr = 0x80508018. Check C:\\x\\MpCmdRun.log for more information", false)]
+        [InlineData(0, "Scan finished.", false)]
+        public void RepeatsScanOnlyWhenServiceWentAway(int code, string output, bool expected) =>
+            Assert.Equal(expected, Malware.ServiceWentAway(new ProcResult { ExitCode = code, Output = output }));
+
         [Fact]
         public void ScheduledTaskIsValidXml()
         {
