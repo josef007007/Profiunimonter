@@ -20,10 +20,6 @@ jobs:
           - { nazev: malware, testy: 'FullyQualifiedName~DefenderFindsAndRemovesTestVirus' }
           - { nazev: cely-beh, testy: 'FullyQualifiedName~WholePlanRunsUnattended' }
           - { nazev: ostatni, testy: 'FullyQualifiedName!~WindowTests&FullyQualifiedName!~DefenderFindsAndRemovesTestVirus&FullyQualifiedName!~WholePlanRunsUnattended' }
-          # Dočasně: opakování, dokud se nepotvrdí, že se počítače neodmlčují.
-          - { nazev: vse-1, testy: 'FullyQualifiedName~Tests' }
-          - { nazev: vse-2, testy: 'FullyQualifiedName~Tests' }
-          - { nazev: vse-3, testy: 'FullyQualifiedName~Tests' }
     name: ${{ matrix.cast.nazev }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
