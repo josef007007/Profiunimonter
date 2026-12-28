@@ -81,6 +81,12 @@ namespace UnimonterCistic.Tests
         [InlineData("Microsoft.HEIFImageExtension")]
         public void NeverOffersImportantStoreApps(string package) => Assert.Null(StoreApps.Match(package, package));
 
+        [Theory]
+        [InlineData("Scan starting...\r\nScan finished.\r\nScanning C:\\x found no threats.\r\n", false)]
+        [InlineData("Scan starting...\r\nScan finished.\r\nScanning C:\\x found 1 threats.\r\n", true)]
+        [InlineData("", false)]
+        public void ReadsScanVerdict(string output, bool expected) => Assert.Equal(expected, Malware.ReportsThreats(output));
+
         [Fact]
         public void ScheduledTaskIsValidXml()
         {

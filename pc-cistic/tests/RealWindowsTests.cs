@@ -97,18 +97,27 @@ namespace UnimonterCistic.Tests
             Assert.True(cleared.Ok, cleared.Output);
 
             // EICAR: neškodný soubor, na který podle dohody výrobců reaguje každý antivirus.
-            var folder = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test");
-            var file = Path.Combine(folder, "eicar.com");
-            Directory.CreateDirectory(folder);
-            try { File.WriteAllText(file, @"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"); }
-            catch (IOException) { /* zachytila ho už ochrana v reálném čase */ }
+            // Opakuje se, protože nález zapsaný se zpožděním se jednou mohl přehlédnout.
+            var log = "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary;
+            var failures = 0;
+            for (var round = 1; round <= 4; round++)
+            {
+                var folder = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test-" + round);
+                var file = Path.Combine(folder, "eicar.com");
+                Directory.CreateDirectory(folder);
+                try { File.WriteAllText(file, @"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"); }
+                catch (IOException) { /* zachytila ho už ochrana v reálném čase */ }
 
-            var result = Malware.Defender(Context(), true, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
-            Note("defender", "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary +
-                "\nPo odebrání: " + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details));
-            Assert.True(result.Threats >= 1, result.Summary);
-            Assert.Equal(StepState.Done, result.State);
-            Assert.False(File.Exists(file));
+                var written = File.Exists(file);
+                var watch = Stopwatch.StartNew();
+                var result = Malware.Defender(Context(), round == 1, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
+                if (result.Threats < 1 || result.State != StepState.Done || File.Exists(file)) failures++;
+                log += "\n\nPokus " + round + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
+                    watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions()) +
+                    "\n" + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details);
+            }
+            Note("defender", log);
+            Assert.True(failures == 0, log);
         }
 
         [DisposableMachineFact]
