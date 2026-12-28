@@ -14,14 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nazev: s-vyjimkami, sekund: 240, pua: 0, vyjimky: vsechny }
-          - { nazev: bez-programu, sekund: 240, pua: 0, vyjimky: zadne }
-          - { nazev: bez-programu-2, sekund: 240, pua: 0, vyjimky: zadne }
-          - { nazev: bez-programu-pua, sekund: 240, pua: 1, vyjimky: zadne }
-          - { nazev: zrusit-po-10, sekund: 10, pua: 0, vyjimky: zadne }
-          - { nazev: zrusit-po-25, sekund: 25, pua: 0, vyjimky: zadne }
-          - { nazev: zrusit-po-50, sekund: 50, pua: 0, vyjimky: zadne }
-          - { nazev: vyjimka-pro-agenta, sekund: 240, pua: 0, vyjimky: agent }
+          - { nazev: a, sekund: 200, pua: 0, vyjimky: zadne }
+          - { nazev: b, sekund: 200, pua: 0, vyjimky: zadne }
+          - { nazev: c, sekund: 200, pua: 0, vyjimky: zadne }
+          - { nazev: d, sekund: 200, pua: 0, vyjimky: zadne }
+          - { nazev: zrusit-po-65, sekund: 65, pua: 0, vyjimky: zadne }
+          - { nazev: zrusit-po-75, sekund: 75, pua: 0, vyjimky: zadne }
+          - { nazev: s-vyjimkami-2, sekund: 200, pua: 0, vyjimky: vsechny }
     name: ${{ matrix.nazev }}
     runs-on: windows-latest
     timeout-minutes: 15
@@ -44,14 +43,20 @@ jobs:
           $before = Get-Process | Group-Object Name | ForEach-Object Name
           $watch = [Diagnostics.Stopwatch]::StartNew()
           $scan = Start-Process $tool.FullName '-Scan -ScanType 1' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$env:RUNNER_TEMP\scan.txt"
+          $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+          $states = @{}
           while (-not $scan.HasExited -and $watch.Elapsed.TotalSeconds -lt ${{ matrix.sekund }}) {
-            $os = Get-CimInstance Win32_OperatingSystem
-            $cpu = (Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
-            $tcp = [Net.Sockets.TcpClient]::new()
-            try { $net = $tcp.ConnectAsync('github.com', 443).Wait(3000) } catch { $net = $_.Exception.InnerException.Message } finally { $tcp.Dispose() }
-            $gone = $before | Where-Object { $_ -notin (Get-Process).Name }
-            $log.Add(('{0,4:0} s: procesor {1} %, volná paměť {2:0} MB, síť {3}, zmizelo: {4}' -f $watch.Elapsed.TotalSeconds, $cpu, ($os.FreePhysicalMemory / 1024), $net, ($gone -join ', ')))
-            Start-Sleep 4
+            foreach ($s in Get-Service) {
+              if ($states[$s.Name] -and $states[$s.Name] -ne "$($s.Status)") { $log.Add(('{0,4:0} s: služba {1} {2} -> {3}' -f $watch.Elapsed.TotalSeconds, $s.Name, $states[$s.Name], $s.Status)) }
+              $states[$s.Name] = "$($s.Status)"
+            }
+            Start-Sleep -Milliseconds 700
+          }
+          $log.Add("Start systému: $boot, teď $(Get-Date)")
+          $log.Add("Defender: $((Get-Service WinDefend).Status), vypínání: $([Environment]::HasShutdownStarted)")
+          foreach ($name in 'System', 'Application', 'Microsoft-Windows-Windows Defender/Operational') {
+            $log.Add("== $name")
+            Get-WinEvent -LogName $name -MaxEvents 12 | ForEach-Object { $log.Add("$($_.TimeCreated.ToString('HH:mm:ss')) $($_.ProviderName) $($_.Id) $((($_.Message -split "`n")[0..3] -join ' ') -replace '\s+', ' ')") }
           }
           if ($scan.HasExited) { $log.Add("Kontrola skončila po $([int]$watch.Elapsed.TotalSeconds) s") }
           else { $log.Add('Ruším kontrolu.'); & $tool.FullName -Scan -Cancel | Out-Null }
