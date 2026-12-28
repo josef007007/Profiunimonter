@@ -111,7 +111,8 @@ namespace KlimaMonsterCistic.Tests
                 var written = File.Exists(file);
                 var watch = Stopwatch.StartNew();
                 var result = Malware.Defender(Context(), round == 1, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
-                if (result.Threats < 1 || result.State != StepState.Done || File.Exists(file)) failures++;
+                // Stav Pozor: aplikace správně upozorňuje na výjimku pro provjobd.exe.
+                if (result.Threats < 1 || result.State != StepState.Warning || !result.Summary.StartsWith("Nalezeno a zneškodněno") || File.Exists(file)) failures++;
                 log += "\n\nPokus " + round + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
                     watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions() ?? new List<string> { "nejdou přečíst" }) +
                     "\n" + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details);
@@ -121,15 +122,21 @@ namespace KlimaMonsterCistic.Tests
         }
 
         /// <summary>
-        /// Počítače GitHubu mají z kontroly vyloučené celé disky, domácí počítače ne.
+        /// Počítače GitHubu mají z kontroly vyloučené celé disky, domácí počítače ne. Po odebrání výjimek ale
+        /// Defender označí za trojského koně pomocný program GitHubu provjobd.exe a stroj se přestane hlásit.
+        /// Vyloučený proto zůstane jen tenhle jeden soubor.
         /// Odebraná výjimka zmizí z nastavení hned, proto se ptáme Defenderu, jestli už podle ní opravdu nejedná.
         /// </summary>
         private static string RemoveExclusions()
         {
-            var cleared = Proc.PowerShell("$p = Get-MpPreference; if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
+            var cleared = Proc.PowerShell("$p = Get-MpPreference; " +
+                "Add-MpPreference -ExclusionPath (@(Get-Process provjobd* | ForEach-Object { $_.Path; (Get-Item -LiteralPath $_.Path).FullName }) + 'C:\\Users\\*\\AppData\\Local\\Temp\\provjobd.exe*' | Select-Object -Unique); " +
+                "if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
                 "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
                 "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
             Assert.True(cleared.Ok, cleared.Output);
+            var left = Malware.Exclusions();
+            Assert.True(left != null && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
             var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "kontrola-vyjimek");
             Directory.CreateDirectory(path);
             var log = "";
@@ -153,26 +160,10 @@ namespace KlimaMonsterCistic.Tests
             return plan;
         }
 
-        /// <summary>Hledání kroku, po kterém počítač bez výjimek v Defenderu přestane odpovídat.</summary>
-        [DisposableMachineFact]
-        public void ChosenStepsKeepMachineAlive()
-        {
-            var chosen = Environment.GetEnvironmentVariable("KLIMAMONSTER_KROK");
-            if (string.IsNullOrEmpty(chosen)) return;
-            var log = RemoveExclusions();
-            var plan = WholePlan();
-            var steps = plan.Steps().Where(s => chosen == "vse" || s.Title.Contains(chosen)).ToList();
-            log += Engine.Run(plan, User, steps, _ => { }, _ => { }, CancellationToken.None);
-            Thread.Sleep(TimeSpan.FromMinutes(3)); // jestli se stroj odmlčí, tahle úloha nikdy neskončí
-            log += Proc.PowerShell("Get-MpThreat | Select-Object ThreatName, IsActive, Resources | Format-List | Out-String -Width 300; " +
-                "Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 40 | ForEach-Object { '' + $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Id + ' ' + ($_.Message -split [Environment]::NewLine)[0] }",
-                TimeSpan.FromMinutes(2), CancellationToken.None).Output;
-            Note("krok", log);
-        }
-
         [DisposableMachineFact]
         public void WholePlanRunsUnattended()
         {
+            Note("vyjimky", RemoveExclusions()); // jako na domácím počítači, kde Defender hlídá všechno
             var plan = WholePlan();
 
             var watch = Stopwatch.StartNew();
