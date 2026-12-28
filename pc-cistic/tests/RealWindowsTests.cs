@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Microsoft.Win32;
+using UnimonterCistic.Core;
+using Xunit;
+
+namespace UnimonterCistic.Tests
+{
+    /// <summary>Spustí se jen na jednorázovém počítači v GitHub Actions. Skutečně maže a odinstalovává.</summary>
+    public sealed class DisposableMachineFactAttribute : FactAttribute
+    {
+        public DisposableMachineFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("UNIMONTER_JEDNORAZOVY_POCITAC") != "1")
+                Skip = "Jen na jednorázovém počítači.";
+        }
+    }
+
+    [Trait("Potrebuje", "Windows")]
+    public class RealWindowsTests
+    {
+        private static readonly TargetUser User = TargetUser.Detect();
+
+        private static StepContext Context() => new StepContext { Cancel = CancellationToken.None, User = User, Undo = new UndoStore() };
+
+        /// <summary>Uloží text, který workflow vypíše k výsledku běhu.</summary>
+        private static void Note(string name, string text)
+        {
+            var folder = Environment.GetEnvironmentVariable("UNIMONTER_ZAZNAMY");
+            if (string.IsNullOrEmpty(folder)) return;
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, name + ".txt"), text);
+        }
+
+        [DisposableMachineFact]
+        public void ReadsComputerState()
+        {
+            var s = Snapshot.Load(CancellationToken.None);
+            Note("stav", "Uživatel: " + s.User?.Sid + " " + s.User?.ProfilePath + " stejný účet: " + s.User?.IsCurrentAccount +
+                "\nDefender: " + s.DefenderRuns + ", jiné: " + string.Join(", ", s.OtherAntiviruses) + ", baterie: " + s.HasBattery +
+                "\nTemp " + Format.Size(s.TempBytes) + ", prohlížeče " + Format.Size(s.BrowserBytes) + ", aktualizace " + Format.Size(s.UpdateBytes) +
+                "\nMRT: " + Malware.RemovalToolExists +
+                "\nPo startu:\n" + string.Join("\n", s.Startup.Select(i => "  " + i.Name + " | " + i.Command)) +
+                "\nAplikace:\n" + string.Join("\n", s.StoreApps.Select(a => "  " + a.Name + " | " + a.PackageName)) +
+                "\nProgramy:\n" + string.Join("\n", s.Programs.Select(p => "  " + p.Name + " | " + (p.SilentExe ?? "jen ručně") + " " + p.SilentArgs)));
+            Assert.NotNull(s.User);
+            Assert.NotEmpty(s.Programs);
+            Assert.DoesNotContain(s.Programs, p => p.Name.Contains("Visual C++"));
+        }
+
+        [DisposableMachineFact]
+        public void UninstallsChosenProgramWithoutQuestions()
+        {
+            var program = Programs.Load(User).FirstOrDefault(p => p.Name.StartsWith("7-Zip"));
+            Assert.True(program != null && program.CanRunUnattended, "7-Zip na počítači chybí nebo nemá tichou odinstalaci.");
+            var result = Programs.Remove(Context(), new[] { program });
+            Assert.True(result.Removed == 1, string.Join("\n", result.Details));
+            Assert.DoesNotContain(Programs.Load(User), p => p.Name.StartsWith("7-Zip"));
+        }
+
+        [DisposableMachineFact]
+        public void DisablesStartupItemAndRestoresIt()
+        {
+            Registry.SetValue(User.RegistryPath(@"Software\Microsoft\Windows\CurrentVersion\Run"), "UnimonterTest",
+                "\"C:\\Neexistuje\\Spotify.exe\" --autostart");
+            StartupItem Find() => Startup.Load(User).SingleOrDefault(i => i.ValueName == "UnimonterTest");
+            Assert.True(Find().Recommended);
+            Startup.Disable(Context(), new[] { Find() });
+            Assert.Null(Find());
+            var errors = new List<string>();
+            new UndoStore().RestoreAll(errors);
+            Assert.Empty(errors);
+            Assert.NotNull(Find());
+        }
+
+        [DisposableMachineFact]
+        public void DefenderFindsAndRemovesTestVirus()
+        {
+            if (!Malware.DefenderRuns())
+            {
+                Note("defender", "Defender na tomto počítači neběží, nález se neověřil.");
+                Assert.Equal(StepState.Warning, Malware.Defender(Context(), ScanKind.Quick, false).State);
+                return;
+            }
+            // EICAR: neškodný soubor, na který podle dohody výrobců reaguje každý antivirus.
+            var folder = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test");
+            var file = Path.Combine(folder, "eicar.com");
+            Directory.CreateDirectory(folder);
+            try { File.WriteAllText(file, @"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"); }
+            catch (IOException) { /* zachytila ho už ochrana v reálném čase */ }
+
+            var result = Malware.Defender(Context(), true, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
+            Note("defender", result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details));
+            Assert.True(result.Threats >= 1, result.Summary);
+            Assert.Equal(StepState.Done, result.State);
+            Assert.False(File.Exists(file));
+        }
+
+        [DisposableMachineFact]
+        public void WholePlanRunsUnattended()
+        {
+            var s = Snapshot.Load(CancellationToken.None);
+            var plan = Plan.Maintenance();
+            plan.RestorePoint = plan.ComponentStore = plan.HighPerformance = plan.ReduceEffects = plan.DetectUnwantedApps = true;
+            plan.StoreApps = s.StoreApps;
+            plan.Startup = s.Startup.Where(i => i.Recommended).ToList();
+            plan.WeeklyMaintenance = true;
+
+            var watch = Stopwatch.StartNew();
+            var times = new List<string>();
+            var report = Engine.Run(plan, User, plan.Steps(), step =>
+            {
+                if (step.Result != null) times.Add(step.Title + ": " + watch.Elapsed.TotalSeconds.ToString("0") + " s");
+            }, _ => { }, CancellationToken.None);
+            Note("cely-beh", report + "\nČas od začátku:\n" + string.Join("\n", times));
+            Assert.DoesNotContain(report.Steps, step => step.State == StepState.Failed || step.State == StepState.Waiting);
+            Assert.True(File.Exists(report.FilePath));
+
+            // Naplánovaná úloha musí opravdu doběhnout pod účtem SYSTEM a napsat zprávu.
+            Assert.True(Schedule.Exists);
+            var reports = Path.GetDirectoryName(report.FilePath);
+            Thread.Sleep(1100);
+            Assert.True(Proc.Run(Proc.System32("schtasks.exe"), "/Run /TN \"\\Unimonter\\Cistic PC\"", TimeSpan.FromMinutes(1), CancellationToken.None).Ok);
+            for (watch.Restart(); Directory.GetFiles(reports).Length < 2 && watch.Elapsed < TimeSpan.FromMinutes(30);) Thread.Sleep(2000);
+            var scheduled = Directory.GetFiles(reports).OrderBy(f => f).Last();
+            Assert.NotEqual(report.FilePath, scheduled);
+            Note("tydenni-udrzba", File.ReadAllText(scheduled));
+            Assert.Equal(StepState.Done, Schedule.Set(Context(), false).State);
+            Assert.False(Schedule.Exists);
+
+            var errors = new List<string>();
+            var restored = new UndoStore().RestoreAll(errors);
+            Note("vraceni", "Vráceno " + restored + ", chyby: " + string.Join("; ", errors));
+            Assert.Empty(errors);
+            Assert.True(restored >= 3);
+        }
+    }
+}

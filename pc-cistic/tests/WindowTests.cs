@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using UnimonterCistic.Core;
+using UnimonterCistic.Ui;
+using Xunit;
+
+namespace UnimonterCistic.Tests
+{
+    /// <summary>Projde okno aplikace s ukázkovými daty a uloží snímky do složky v UNIMONTER_SNIMKY.</summary>
+    public class WindowTests
+    {
+        private static Snapshot Demo() => new Snapshot
+        {
+            User = new TargetUser("S-1-5-21-1-2-3-1001", @"C:\Users\ukazka", true),
+            Drive = "C:", DriveFree = 38L << 30, DriveTotal = 237L << 30, DefenderRuns = true,
+            TempBytes = 2362232012, BrowserBytes = 912680550, RecycleBytes = 0, ErrorReportBytes = 48234496, UpdateBytes = 3543348019,
+            RunningBrowsers = { "Google Chrome" },
+            Programs =
+            {
+                new InstalledProgram { Name = "OneLaunch", Publisher = "OneLaunch Technologies", Recommended = true, SilentExe = "x", SizeBytes = 312 << 20, Installed = new DateTime(2026, 3, 2) },
+                new InstalledProgram { Name = "7-Zip 24.08 (x64)", Publisher = "Igor Pavlov", SilentExe = "x", SizeBytes = 5 << 20, Installed = new DateTime(2025, 1, 14) },
+                new InstalledProgram { Name = "Google Chrome", Publisher = "Google LLC" },
+            },
+            StoreApps =
+            {
+                StoreApps.Match("king.com.CandyCrushSaga", "a"), StoreApps.Match("Microsoft.WindowsFeedbackHub", "b"),
+                StoreApps.Match("Microsoft.MicrosoftSolitaireCollection", "c"),
+            },
+            Startup =
+            {
+                new StartupItem { Name = "Spotify", Command = @"C:\Users\ukazka\AppData\Roaming\Spotify\Spotify.exe --autostart", Recommended = true },
+                new StartupItem { Name = "Microsoft OneDrive", Command = "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background" },
+            },
+        };
+
+        private static Core.Report DemoRun(Plan plan, TargetUser user, List<Step> steps, Action<Step> changed, Action<string> status, CancellationToken cancel)
+        {
+            StepResult Demo(string title)
+            {
+                switch (title)
+                {
+                    case "Bod obnovení Windows":
+                        return StepResult.Warn("Bod obnovení nevznikl, protože je ve Windows vypnutá Ochrana systému.");
+                    case "Dočasné soubory":
+                        return Cleanup.Report(new CleanStats { Files = 4312, Bytes = 2362232012, Skipped = 12 });
+                    case "Malware: rychlá kontrola":
+                        return new StepResult
+                        {
+                            State = StepState.Failed, Threats = 2,
+                            Summary = "Neodstraněné hrozby: 1. Otevřete Zabezpečení Windows a dokončete odstranění.",
+                            Details = { "Zneškodněno: PUA:Win32/OneLaunch", @"    file:_C:\Users\ukazka\Downloads\setup.exe", "STÁLE AKTIVNÍ: Trojan:Win32/Ukazka" },
+                        };
+                    default:
+                        return new StepResult { Summary = "V pořádku.", RestartNeeded = true };
+                }
+            }
+            foreach (var step in steps)
+            {
+                step.State = StepState.Running;
+                changed(step);
+                step.Result = Demo(step.Title);
+                step.State = step.Result.State;
+                changed(step);
+            }
+            return new Core.Report { Steps = steps, Finished = DateTime.Now, FilePath = "x" };
+        }
+
+        [Fact]
+        public void WindowShowsPlanAndResult() => OnUiThread(async () =>
+        {
+            using (var form = new MainForm(_ => Demo(), DemoRun))
+            {
+                form.Show();
+                await Until(() => form.StartPage.Enabled && Find<Button>(form, "Spustit vše").Enabled);
+                for (var tab = 0; tab < 4; tab++)
+                {
+                    form.StartPage.ShowTab(tab);
+                    await Save(form, "start-" + (tab + 1));
+                }
+
+                var plan = form.StartPage.BuildPlan();
+                Assert.Equal(new[] { "OneLaunch" }, plan.Programs.Select(p => p.Name));
+                Assert.Equal(2, plan.StoreApps.Count);
+                Assert.Equal(new[] { "Spotify" }, plan.Startup.Select(p => p.Name));
+                Assert.Equal(ScanKind.Quick, plan.Scan);
+                Assert.Null(plan.WeeklyMaintenance);
+                Assert.False(plan.ReduceEffects);
+
+                Find<Button>(form, "Spustit vše").PerformClick();
+                await Until(() => Descendants(form).OfType<Label>().Any(l => l.Text == "Hotovo, něco si zaslouží pozornost"));
+                Assert.True(Find<Button>(form, "Zavřít").Visible);
+                Assert.False(Find<Button>(form, "Zastavit").Visible);
+                await Save(form, "vysledek");
+                form.Size = form.MinimumSize;
+                await Save(form, "vysledek-male-okno");
+            }
+        });
+
+        private static T Find<T>(Control parent, string text) where T : Control =>
+            Descendants(parent).OfType<T>().First(c => c.Text == text);
+
+        private static IEnumerable<Control> Descendants(Control parent) =>
+            parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Descendants(c)));
+
+        private static async Task Until(Func<bool> condition)
+        {
+            for (var i = 0; !condition(); i++)
+            {
+                Assert.True(i < 200, "Okno nereaguje.");
+                await Task.Delay(50);
+            }
+        }
+
+        private static async Task Save(Form form, string name)
+        {
+            await Task.Delay(250);
+            var folder = Environment.GetEnvironmentVariable("UNIMONTER_SNIMKY");
+            if (string.IsNullOrEmpty(folder)) return;
+            Directory.CreateDirectory(folder);
+            using (var image = new Bitmap(form.Width, form.Height))
+            {
+                if (Type.GetType("Mono.Runtime") == null) form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
+                else using (var screen = Graphics.FromImage(image)) screen.CopyFromScreen(form.Location, Point.Empty, form.Size);
+                image.Save(Path.Combine(folder, name + ".png"));
+            }
+        }
+
+        private static void OnUiThread(Func<Task> test)
+        {
+            ExceptionDispatchInfo error = null;
+            var thread = new Thread(() =>
+            {
+                Application.EnableVisualStyles();
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException, true);
+                Application.ThreadException += (s, e) => error = error ?? ExceptionDispatchInfo.Capture(e.Exception);
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                var context = new ApplicationContext();
+                SynchronizationContext.Current.Post(async _ =>
+                {
+                    try { await test(); }
+                    catch (Exception e) { error = error ?? ExceptionDispatchInfo.Capture(e); }
+                    finally { context.ExitThread(); }
+                }, null);
+                Application.Run(context);
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Assert.True(thread.Join(TimeSpan.FromMinutes(2)), "Test okna nedoběhl.");
+            error?.Throw();
+        }
+    }
+}

@@ -1,0 +1,53 @@
+name: Čistič PC
+
+on:
+  push:
+    paths: ['pc-cistic/**', '.github/workflows/pc-cistic.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: pc-cistic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sestavení
+        run: dotnet build tests -c Release
+      - name: Testy na skutečných Windows
+        env:
+          UNIMONTER_JEDNORAZOVY_POCITAC: '1'
+          UNIMONTER_SNIMKY: ${{ github.workspace }}\vysledky\snimky
+          UNIMONTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
+        run: dotnet test tests -c Release --no-build --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
+      - name: Výpis výsledků
+        if: always()
+        run: |
+          function Note($kind, $title, $text) {
+            $text = $text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+            Write-Host "::$kind title=$title::$text"
+          }
+          [xml]$trx = Get-Content "$env:GITHUB_WORKSPACE\vysledky\testy.trx"
+          $failed = $trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed'
+          Note notice 'Testy' ($trx.TestRun.ResultSummary.Counters | Select-Object total, passed, failed | Out-String)
+          if ($failed) {
+            Note error 'Neúspěšné testy' (($failed | ForEach-Object { $_.testName + "`n" + $_.Output.ErrorInfo.Message + "`n" + $_.Output.ErrorInfo.StackTrace }) -join "`n`n")
+          }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\vysledky\zaznamy\*.txt" | ForEach-Object { Note notice $_.BaseName (Get-Content $_ -Raw) }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UnimonterCistic-${{ matrix.os }}
+          path: |
+            pc-cistic/src/bin/Release/net48/UnimonterCistic.exe
+            vysledky/
