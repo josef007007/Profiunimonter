@@ -5,14 +5,14 @@
     <LangVersion>latest</LangVersion>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <AssemblyName>UnimonterCistic</AssemblyName>
-    <RootNamespace>UnimonterCistic</RootNamespace>
+    <AssemblyName>KlimaMonsterCistic</AssemblyName>
+    <RootNamespace>KlimaMonsterCistic</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>1.0.0</Version>
-    <Product>Unimonter Čistič PC</Product>
-    <AssemblyTitle>Unimonter Čistič PC</AssemblyTitle>
-    <Company>Unimonter</Company>
+    <Product>KlimaMonster Čistič PC</Product>
+    <AssemblyTitle>KlimaMonster Čistič PC</AssemblyTitle>
+    <Company>KlimaMonster</Company>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -27,6 +27,6 @@
     <Reference Include="System.Management" />
     <Reference Include="System.ServiceProcess" />
     <EmbeddedResource Include="Assets\*.png" LogicalName="%(Filename)" />
-    <InternalsVisibleTo Include="UnimonterCistic.Tests" />
+    <InternalsVisibleTo Include="KlimaMonsterCistic.Tests" />
   </ItemGroup>
 </Project>

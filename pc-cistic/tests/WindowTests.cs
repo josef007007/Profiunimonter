@@ -7,13 +7,13 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
-using UnimonterCistic.Ui;
+using KlimaMonsterCistic.Core;
+using KlimaMonsterCistic.Ui;
 using Xunit;
 
-namespace UnimonterCistic.Tests
+namespace KlimaMonsterCistic.Tests
 {
-    /// <summary>Projde okno aplikace s ukázkovými daty a uloží snímky do složky v UNIMONTER_SNIMKY.</summary>
+    /// <summary>Projde okno aplikace s ukázkovými daty a uloží snímky do složky v KLIMAMONSTER_SNIMKY.</summary>
     public class WindowTests
     {
         private static Snapshot Demo() => new Snapshot
@@ -156,7 +156,8 @@ namespace UnimonterCistic.Tests
         private static async Task Save(Form form, string name)
         {
             await Task.Delay(250);
-            var folder = Environment.GetEnvironmentVariable("UNIMONTER_SNIMKY");
+            AssertDark(form, name);
+            var folder = Environment.GetEnvironmentVariable("KLIMAMONSTER_SNIMKY");
             if (string.IsNullOrEmpty(folder)) return;
             Directory.CreateDirectory(folder);
             using (var image = new Bitmap(form.Width, form.Height))
@@ -164,6 +165,27 @@ namespace UnimonterCistic.Tests
                 if (Type.GetType("Mono.Runtime") == null) form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
                 else using (var screen = Graphics.FromImage(image)) screen.CopyFromScreen(form.Location, Point.Empty, form.Size);
                 image.Save(Path.Combine(folder, name + ".png"));
+            }
+        }
+
+        /// <summary>Tmavý vzhled: světlých bodů smí být jen tolik, kolik zabere text, logo a příšera.</summary>
+        private static void AssertDark(Form form, string name)
+        {
+            if (Type.GetType("Mono.Runtime") != null) return; // Mono neumí vykreslit okno do obrázku
+            using (var image = new Bitmap(form.Width, form.Height))
+            {
+                form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
+                var client = form.RectangleToScreen(form.ClientRectangle);
+                client.Offset(-form.Left, -form.Top);
+                int light = 0, all = 0;
+                for (var y = client.Top; y < client.Bottom; y += 3)
+                for (var x = client.Left; x < client.Right; x += 3)
+                {
+                    all++;
+                    if (image.GetPixel(x, y).GetBrightness() > 0.6f) light++;
+                }
+                var share = 100.0 * light / all;
+                Assert.True(share > 0.5 && share < 8, name + ": světlých bodů je " + share.ToString("0.0") + " %.");
             }
         }
 

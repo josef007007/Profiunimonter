@@ -5,17 +5,17 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.Win32;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 using Xunit;
 
-namespace UnimonterCistic.Tests
+namespace KlimaMonsterCistic.Tests
 {
     /// <summary>Spustí se jen na jednorázovém počítači v GitHub Actions. Skutečně maže a odinstalovává.</summary>
     public sealed class DisposableMachineFactAttribute : FactAttribute
     {
         public DisposableMachineFactAttribute()
         {
-            if (Environment.GetEnvironmentVariable("UNIMONTER_JEDNORAZOVY_POCITAC") != "1")
+            if (Environment.GetEnvironmentVariable("KLIMAMONSTER_JEDNORAZOVY_POCITAC") != "1")
                 Skip = "Jen na jednorázovém počítači.";
         }
     }
@@ -30,7 +30,7 @@ namespace UnimonterCistic.Tests
         /// <summary>Uloží text, který workflow vypíše k výsledku běhu.</summary>
         private static void Note(string name, string text)
         {
-            var folder = Environment.GetEnvironmentVariable("UNIMONTER_ZAZNAMY");
+            var folder = Environment.GetEnvironmentVariable("KLIMAMONSTER_ZAZNAMY");
             if (string.IsNullOrEmpty(folder)) return;
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, name + ".txt"), text);
@@ -65,9 +65,9 @@ namespace UnimonterCistic.Tests
         [DisposableMachineFact]
         public void DisablesStartupItemAndRestoresIt()
         {
-            Registry.SetValue(User.RegistryPath(@"Software\Microsoft\Windows\CurrentVersion\Run"), "UnimonterTest",
+            Registry.SetValue(User.RegistryPath(@"Software\Microsoft\Windows\CurrentVersion\Run"), "KlimaMonsterTest",
                 "\"C:\\Neexistuje\\Spotify.exe\" --autostart");
-            StartupItem Find() => Startup.Load(User).SingleOrDefault(i => i.ValueName == "UnimonterTest");
+            StartupItem Find() => Startup.Load(User).SingleOrDefault(i => i.ValueName == "KlimaMonsterTest");
             Assert.True(Find().Recommended);
             Startup.Disable(Context(), new[] { Find() });
             Assert.Null(Find());
@@ -144,7 +144,7 @@ namespace UnimonterCistic.Tests
             Assert.True(Schedule.Exists);
             var reports = Path.GetDirectoryName(report.FilePath);
             Thread.Sleep(1100);
-            Assert.True(Proc.Run(Proc.System32("schtasks.exe"), "/Run /TN \"\\Unimonter\\Cistic PC\"", TimeSpan.FromMinutes(1), CancellationToken.None).Ok);
+            Assert.True(Proc.Run(Proc.System32("schtasks.exe"), "/Run /TN \"\\KlimaMonster\\Cistic PC\"", TimeSpan.FromMinutes(1), CancellationToken.None).Ok);
             for (watch.Restart(); Directory.GetFiles(reports).Length < 2 && watch.Elapsed < TimeSpan.FromMinutes(30);) Thread.Sleep(2000);
             var scheduled = Directory.GetFiles(reports).OrderBy(f => f).Last();
             Assert.NotEqual(report.FilePath, scheduled);

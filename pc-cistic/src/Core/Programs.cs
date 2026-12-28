@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     internal sealed class InstalledProgram
     {
@@ -30,7 +30,7 @@ namespace UnimonterCistic.Core
         private static readonly Regex Shared = new Regex(
             @"Visual C\+\+|\.NET|DirectX|WebView2|Windows SDK|Redistributable|Runtime|Ovlada[čc]|Chipset|" +
             @"\bDrivers?\b(?! (Booster|Easy|Updater|Support|Genius))|" +
-            @"Update Health Tools|Unimonter|^Microsoft Edge",
+            @"Update Health Tools|KlimaMonster|^Microsoft Edge",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         // Známé nevyžádané programy: přesměrování prohlížeče, falešné „opraváře“ a lišty.

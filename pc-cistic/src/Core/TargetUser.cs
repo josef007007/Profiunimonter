@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>
     /// Člověk, který u počítače sedí. Nemusí to být účet, pod kterým aplikace běží:

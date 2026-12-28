@@ -26,9 +26,9 @@ jobs:
         run: dotnet build tests -c Release
       - name: Testy na skutečných Windows
         env:
-          UNIMONTER_JEDNORAZOVY_POCITAC: '1'
-          UNIMONTER_SNIMKY: ${{ github.workspace }}\vysledky\snimky
-          UNIMONTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
+          KLIMAMONSTER_JEDNORAZOVY_POCITAC: '1'
+          KLIMAMONSTER_SNIMKY: ${{ github.workspace }}\vysledky\snimky
+          KLIMAMONSTER_ZAZNAMY: ${{ github.workspace }}\vysledky\zaznamy
         run: dotnet test tests -c Release --no-build --logger "trx;LogFileName=testy.trx" --results-directory "${{ github.workspace }}\vysledky"
       - name: Výpis výsledků
         if: always()
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: UnimonterCistic-${{ matrix.os }}
+          name: KlimaMonsterCistic-${{ matrix.os }}
           path: |
-            pc-cistic/src/bin/Release/net48/UnimonterCistic.exe
+            pc-cistic/src/bin/Release/net48/KlimaMonsterCistic.exe
             vysledky/

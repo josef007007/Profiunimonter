@@ -7,7 +7,7 @@ using System.ServiceProcess;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>
     /// Mazání souborů, které si Windows a programy v případě potřeby vytvoří znovu.

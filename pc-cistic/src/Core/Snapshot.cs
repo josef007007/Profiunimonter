@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>Stav počítače zjištěný před spuštěním. Nic nemění.</summary>
     internal sealed class Snapshot

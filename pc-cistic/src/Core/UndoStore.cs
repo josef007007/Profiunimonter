@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>
     /// Pamatuje si původní hodnoty změněných nastavení, aby šly jedním tlačítkem vrátit.
@@ -12,7 +12,7 @@ namespace UnimonterCistic.Core
     /// </summary>
     internal sealed class UndoStore
     {
-        public const string DefaultLocation = @"HKEY_LOCAL_MACHINE\SOFTWARE\Unimonter\CisticPC\Undo";
+        public const string DefaultLocation = @"HKEY_LOCAL_MACHINE\SOFTWARE\KlimaMonster\CisticPC\Undo";
         private readonly string location;
 
         public UndoStore(string location = DefaultLocation) { this.location = location; }

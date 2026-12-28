@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>Vše, co uživatel odsouhlasil na začátku. Po spuštění už se aplikace na nic neptá.</summary>
     internal sealed class Plan
@@ -81,7 +81,7 @@ namespace UnimonterCistic.Core
         public override string ToString()
         {
             var text = new StringBuilder();
-            text.AppendLine("Unimonter Čistič PC");
+            text.AppendLine("KlimaMonster Čistič PC");
             text.AppendLine("Spuštěno " + Started.ToString("d. M. yyyy H:mm") + ", dokončeno " + Finished.ToString("H:mm") +
                 (Cancelled ? " (zastaveno uživatelem)" : ""));
             text.AppendLine("Uvolněno: " + Format.Size(FreedBytes));

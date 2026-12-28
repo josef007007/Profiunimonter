@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 
-namespace UnimonterCistic.Ui
+namespace KlimaMonsterCistic.Ui
 {
     /// <summary>Průběh práce, po dokončení i výsledek.</summary>
     internal sealed class ProgressPage : Panel
@@ -111,8 +111,8 @@ namespace UnimonterCistic.Ui
             heading.Text = report.Cancelled ? "Zastaveno" : problems > 0 ? "Hotovo, něco si zaslouží pozornost" : "Hotovo, počítač je uklizený";
             status.Text = (problems > 0 ? "Podívejte se na položky označené vykřičníkem nebo křížkem. " : "") +
                 (report.RestartNeeded ? "Některé změny se dokončí po restartu počítače." : problems > 0 ? "" : "Všechny kroky proběhly v pořádku.");
-            freed.Set(Format.Size(report.FreedBytes), Theme.Brand);
-            removed.Set(report.Removed.ToString(), Theme.Brand);
+            freed.Set(Format.Size(report.FreedBytes), Theme.Ice);
+            removed.Set(report.Removed.ToString(), Theme.Ice);
             var active = report.Steps.Any(s => s.State == StepState.Failed && s.Result?.Threats > 0);
             threats.Set(report.Threats.ToString(), active ? Theme.Bad : report.Threats > 0 ? Theme.Caution : Theme.Good);
             bar.Visible = false;

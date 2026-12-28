@@ -5,7 +5,7 @@ using System.Security;
 using System.Text;
 using System.Threading;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     /// <summary>
     /// Pravidelná týdenní údržba. Úloha běží s vysokými právy, proto se spouští kopie v Program Files,
@@ -13,11 +13,11 @@ namespace UnimonterCistic.Core
     /// </summary>
     internal static class Schedule
     {
-        private const string TaskName = @"\Unimonter\Cistic PC";
+        private const string TaskName = @"\KlimaMonster\Cistic PC";
 
         public static string Folder => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Unimonter", "CisticPC");
-        private static string InstalledExe => Path.Combine(Folder, "UnimonterCistic.exe");
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "KlimaMonster", "CisticPC");
+        private static string InstalledExe => Path.Combine(Folder, "KlimaMonsterCistic.exe");
 
         public static bool Exists =>
             Proc.Run(Proc.System32("schtasks.exe"), "/Query /TN \"" + TaskName + "\"",
@@ -50,7 +50,7 @@ namespace UnimonterCistic.Core
 
         internal static string Definition(string exe) => @"<?xml version=""1.0"" encoding=""UTF-16""?>
 <Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <RegistrationInfo><Description>Týdenní čištění a kontrola malwaru (Unimonter Čistič PC)</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Týdenní čištění a kontrola malwaru (KlimaMonster Čistič PC)</Description></RegistrationInfo>
   <Triggers><CalendarTrigger>
     <StartBoundary>2025-01-05T12:00:00</StartBoundary>
     <ScheduleByWeek><WeeksInterval>1</WeeksInterval><DaysOfWeek><Sunday /></DaysOfWeek></ScheduleByWeek>

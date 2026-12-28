@@ -3,10 +3,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 using Xunit;
 
-namespace UnimonterCistic.Tests
+namespace KlimaMonsterCistic.Tests
 {
     /// <summary>Mazání na skutečném disku Windows. Každý test má vlastní složku.</summary>
     [Trait("Potrebuje", "Windows")]

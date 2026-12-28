@@ -3,28 +3,31 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 
-namespace UnimonterCistic.Ui
+namespace KlimaMonsterCistic.Ui
 {
     /// <summary>Všechny barvy, písma a obrázky na jednom místě.</summary>
     internal static class Theme
     {
-        public static readonly Color Brand = Hex("#007a87");
-        public static readonly Color BrandDark = Hex("#005e69");
-        public static readonly Color Bright = Hex("#19c3cf");
-        public static readonly Color Lime = Hex("#c6f24e");
-        public static readonly Color HeaderFrom = Hex("#05303c");
-        public static readonly Color HeaderTo = Hex("#0e7f90");
-        public static readonly Color Ink = Hex("#06222b");
-        public static readonly Color Muted = Hex("#48636b");
-        public static readonly Color Ground = Hex("#e9f5f6");
-        public static readonly Color Tint = Hex("#d9f1f3");
-        public static readonly Color Line = Hex("#c5dfe2");
-        public static readonly Color Good = Hex("#1a7f37");
-        public static readonly Color Caution = Hex("#a34a00");
-        public static readonly Color Bad = Hex("#b3182a");
+        // Podle polepu vozu KlimaMonster: černá, krvavě červená, stříbrná a ledově modrá.
+        public static readonly Color Brand = Hex("#d8261f");
+        public static readonly Color BrandDark = Hex("#a81812");
+        public static readonly Color Bright = Hex("#ff5a4a");
+        public static readonly Color Ice = Hex("#a9d3f2");
+        public static readonly Color Night = Hex("#07080b");
+        public static readonly Color Ground = Hex("#0e1014");
+        public static readonly Color Panel = Hex("#181c22");
+        public static readonly Color Tint = Hex("#262d36");
+        public static readonly Color Line = Hex("#323b46");
+        public static readonly Color Off = Hex("#5a6673");
+        public static readonly Color Ink = Hex("#f3f6f9");
+        public static readonly Color Muted = Hex("#aeb9c5");
+        public static readonly Color Good = Hex("#4fce8b");
+        public static readonly Color Caution = Hex("#ffb84d");
+        public static readonly Color Bad = Hex("#ff7466");
 
         /// <summary>Zvětšení písma a prvků nastavené ve Windows (1 = 100 %).</summary>
         public static float Scale = SystemScale();
@@ -57,7 +60,7 @@ namespace UnimonterCistic.Ui
                 case StepState.Done: return Good;
                 case StepState.Warning: return Caution;
                 case StepState.Failed: return Bad;
-                case StepState.Running: return Brand;
+                case StepState.Running: return Ice;
                 default: return Muted;
             }
         }
@@ -68,6 +71,15 @@ namespace UnimonterCistic.Ui
         {
             using (var screen = Graphics.FromHwnd(IntPtr.Zero)) return screen.DpiX / 96f;
         }
+
+        /// <summary>Tmavé posuvníky od Windows. Kde je neumí, zůstanou světlé.</summary>
+        public static void DarkScrollbars(Control control) => control.HandleCreated += (s, e) =>
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
+        };
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr window, string app, string ids);
 
         // ---- Kreslení ----
 

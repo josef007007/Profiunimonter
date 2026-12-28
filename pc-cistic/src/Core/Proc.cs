@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     internal sealed class ProcResult
     {

@@ -5,46 +5,44 @@ const fs = require('fs');
 const path = require('path');
 const out = path.join(__dirname, '..', 'src', 'Assets');
 
-// Chundelaté tělo: obrys složený z chomáčků po obvodu elipsy.
-function fur(cx, cy, rx, ry, tufts, depth) {
-  const at = (i, k) => {
-    const a = (i / tufts) * 2 * Math.PI - Math.PI / 2;
-    return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k].map(n => n.toFixed(1)).join(' ');
-  };
-  let d = `M${at(0, 1)}`;
-  for (let i = 0; i < tufts; i++) d += ` Q${at(i + 0.62, 1 + depth)} ${at(i + 1, 1)}`;
-  return d + 'Z';
-}
-
-const flake = (x, y, r, w, o) => `<g transform="translate(${x} ${y})" stroke="#dffbff" stroke-width="${w}" stroke-linecap="round" fill="none" opacity="${o}">${
-  [0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a})" d="M0 0V${-r}M${-r * 0.28} ${-r * 0.86}L0 ${-r * 0.58}L${r * 0.28} ${-r * 0.86}"/>`).join('')}</g>`;
+const source = name => 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'zdroj', name)).toString('base64');
+const face = source('oblicej.png'), smallFace = source('oblicej-maly.png');
 
 const defs = `<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e7f90"/><stop offset="1" stop-color="#05303c"/></linearGradient>
-  <linearGradient id="body" x1="0.2" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#4fe3e6"/><stop offset="1" stop-color="#0b9fb4"/></linearGradient>
-  <linearGradient id="horn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ff8a"/><stop offset="1" stop-color="#a2dc2b"/></linearGradient>
-  <clipPath id="mouth"><path d="M82 168Q128 184 174 168Q168 214 128 216Q88 214 82 168Z"/></clipPath>
+  <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#dfe5ec"/><stop offset="1" stop-color="#98a5b3"/></linearGradient>
+  <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a3d"/><stop offset="1" stop-color="#c4170f"/></linearGradient>
+  <radialGradient id="dark" cx=".5" cy=".46" r=".72"><stop offset=".55" stop-color="#07080b" stop-opacity="0"/><stop offset="1" stop-color="#07080b" stop-opacity=".95"/></radialGradient>
+  <clipPath id="tile"><rect x="4" y="4" width="248" height="248" rx="56"/></clipPath>
 </defs>`;
 
-const monster = `
-  <ellipse cx="128" cy="238" rx="66" ry="9" fill="#021a21" opacity=".22"/>
-  <path d="M74 98C46 88 34 62 44 34C56 54 74 62 100 72Z" fill="url(#horn)"/>
-  <path d="M182 98C210 88 222 62 212 34C200 54 182 62 156 72Z" fill="url(#horn)"/>
-  <path d="M46 56C56 64 62 66 70 68M210 56C200 64 194 66 186 68" stroke="#7fb51b" stroke-width="5" stroke-linecap="round" fill="none"/>
-  <path d="${fur(128, 148, 86, 82, 17, 0.17)}" fill="url(#body)"/>
-  <circle cx="94" cy="126" r="31" fill="#fff"/><circle cx="162" cy="126" r="31" fill="#fff"/>
-  <circle cx="100" cy="130" r="16" fill="#06222b"/><circle cx="156" cy="130" r="16" fill="#06222b"/>
-  <circle cx="106" cy="123" r="6" fill="#fff"/><circle cx="162" cy="123" r="6" fill="#fff"/>
-  <path d="M82 168Q128 184 174 168Q168 214 128 216Q88 214 82 168Z" fill="#06303c"/>
-  <g clip-path="url(#mouth)"><ellipse cx="128" cy="216" rx="30" ry="18" fill="#ff7d92"/></g>
-  <path d="M94 171L103 191L114 176ZM162 171L153 191L142 176Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
+// Škrábanec: dlouhý klín s roztřepenými okraji. Náhoda má pevné semínko, aby obrázek vyšel pokaždé stejně.
+function claw(x1, y1, x2, y2, width, seed) {
+  let state = seed;
+  const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const length = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / length, ny = (x2 - x1) / length;
+  const left = [], right = [], steps = Math.round(length / 5);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, half = width / 2 * Math.sin(Math.PI * Math.pow(t, .75)) * (.8 + random() * .4);
+    const tear = side => half + (random() > .78 ? width * .28 * random() * Math.sin(Math.PI * t) : 0) * side;
+    const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, a = tear(1), b = tear(1);
+    left.push(`${(x + nx * a).toFixed(1)} ${(y + ny * a).toFixed(1)}`);
+    right.unshift(`${(x - nx * b).toFixed(1)} ${(y - ny * b).toFixed(1)}`);
+  }
+  return `<path d="M${left.concat(right).join('L')}Z" fill="url(#red)"/>`;
+}
 
-const svg = (size, view, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${view}">${defs}${body}</svg>`;
-const tile = `<rect x="4" y="4" width="248" height="248" rx="58" fill="url(#bg)"/>`;
-const app = size => svg(size, '0 0 256 256', size >= 64
-  ? tile + flake(128, 38, 19, 5, .95) + flake(222, 128, 11, 4, .6) + flake(33, 132, 11, 4, .6) +
-    `<g transform="translate(20 28) scale(.84)">${monster}</g>`
-  : tile + `<g transform="translate(4 2) scale(.97)">${monster}</g>`);
+const app = size => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">${defs}
+  <g clip-path="url(#tile)"><rect width="256" height="256" fill="#07080b"/>${size >= 64
+    ? `<image href="${face}" x="2" y="6" width="256" height="256"/><rect width="256" height="256" fill="url(#dark)"/>` +
+      claw(92, -6, -8, 116, 15, 11) + claw(58, -8, -10, 70, 12, 29) + claw(262, 172, 178, 262, 15, 47) + claw(264, 212, 214, 264, 11, 5)
+    : `<image href="${smallFace}" x="0" y="0" width="256" height="256"/>`}</g>
+  <rect x="${size >= 64 ? 7 : 9}" y="${size >= 64 ? 7 : 9}" width="${size >= 64 ? 242 : 238}" height="${size >= 64 ? 242 : 238}" rx="${size >= 64 ? 53 : 50}" fill="none" stroke="#e3271d" stroke-width="${size >= 64 ? 6 : 12}"/></svg>`;
+
+const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="330" viewBox="0 0 360 110">${defs}
+  ${claw(118, 0, 40, 108, 13, 17)}${claw(150, 2, 74, 110, 15, 71)}${claw(178, 6, 118, 92, 10, 23)}
+  <g font-family="Barlow Condensed" font-style="italic" font-weight="900" font-size="62" letter-spacing="-.6" stroke="#0b0d11" stroke-width="5" paint-order="stroke" stroke-linejoin="round">
+    <text x="14" y="74"><tspan fill="url(#silver)">KLIMA</tspan><tspan fill="url(#red)">MONSTER</tspan></text></g>
+  <path d="M10 89L120 84L128 82L236 82L228 85L330 82L236 88L222 91L226 87L132 89L120 93L122 89Z" fill="#e9eef4"/></svg>`;
 
 // Čárové ikony úkonů na mřížce 24 × 24.
 const line = {
@@ -61,7 +59,7 @@ const line = {
   obnova: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.5l3 2',
   tyden: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M4 10h16M8 3v4M16 3v4M9 15l2 2l4-4',
 };
-const icon = d => `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#00737f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const icon = d => `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#dbe8f4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
 (async () => {
   const browser = await chromium.launch();
@@ -72,7 +70,13 @@ const icon = d => `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96
     return page.screenshot({ omitBackground: true });
   };
   for (const [name, d] of Object.entries(line)) fs.writeFileSync(path.join(out, name + '.png'), await render(icon(d), 96));
-  fs.writeFileSync(path.join(out, 'priserka.png'), await render(svg(256, '14 22 228 228', monster), 256));
+  fs.copyFileSync(path.join(__dirname, 'zdroj', 'hlava.png'), path.join(out, 'prisera.png'));
+  await page.setViewportSize({ width: 1080, height: 330 });
+  await page.setContent(`<style>@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&display=block");*{margin:0}svg{display:block}</style>${logo}`);
+  await page.waitForLoadState('networkidle');
+  if (!await page.evaluate(() => document.fonts.load('italic 900 62px "Barlow Condensed"').then(f => f.length)))
+    throw new Error('Písmo loga se nenačetlo.');
+  fs.writeFileSync(path.join(out, 'logo.png'), await page.screenshot({ omitBackground: true }));
 
   // ICO se skládá z PNG v jednotlivých velikostech, aby byla ostrá i malá ikona na liště.
   const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
@@ -94,9 +98,12 @@ const icon = d => `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96
   fs.writeFileSync(path.join(__dirname, '..', 'src', 'app.ico'), Buffer.concat([head, ...images]));
 
   if (process.argv[2]) { // náhled všech obrázků pohromadě
-    const small = [16, 24, 32, 48].map(s => app(s)).join(' ');
-    await page.setViewportSize({ width: 900, height: 420 });
-    await page.setContent(`<body style="margin:20px;background:#fff">${app(256)} ${svg(200, '14 22 228 228', monster)} ${small}<div>${Object.values(line).map(icon).join('').replaceAll('width="96" height="96"', 'width="56" height="56"')}</div>`);
+    await page.setViewportSize({ width: 1000, height: 520 });
+    await page.setContent(`<style>@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900&display=block");svg{vertical-align:middle;margin:6px}</style>
+      <body style="margin:16px;background:#0d0f13">${app(256)}${logo.replace('width="1080" height="330"', 'width="620" height="190"')}
+      <div>${[128, 64, 48, 40, 32, 24, 20, 16].map(app).join('')}</div>
+      <div>${Object.values(line).map(icon).join('').replaceAll('width="96" height="96"', 'width="48" height="48"')}</div>`);
+    await page.waitForLoadState('networkidle');
     await page.screenshot({ path: process.argv[2] });
   }
   await browser.close();

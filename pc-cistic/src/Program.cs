@@ -3,12 +3,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
-using UnimonterCistic.Ui;
+using KlimaMonsterCistic.Core;
+using KlimaMonsterCistic.Ui;
 
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
-namespace UnimonterCistic
+namespace KlimaMonsterCistic
 {
     internal static class Program
     {
@@ -19,14 +19,14 @@ namespace UnimonterCistic
             // ne ze složky, ve které zrovna leží (typicky Stažené soubory).
             SetDefaultDllDirectories(LoadLibrarySearchSystem32);
 
-            using (var single = new Mutex(true, @"Global\UnimonterCisticPC", out var first))
+            using (var single = new Mutex(true, @"Global\KlimaMonsterCisticPC", out var first))
             {
                 var automatic = args.Contains("/auto", StringComparer.OrdinalIgnoreCase);
                 if (!first)
                 {
                     if (!automatic)
                         MessageBox.Show("Čistič už běží, možná právě probíhá týdenní údržba. Zkuste to za chvíli.",
-                            "Unimonter Čistič PC", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            "KlimaMonster Čistič PC", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 1;
                 }
                 if (automatic) return RunAutomatically();

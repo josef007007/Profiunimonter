@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     internal sealed class StartupItem
     {

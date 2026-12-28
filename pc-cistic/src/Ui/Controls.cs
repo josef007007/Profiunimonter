@@ -3,26 +3,27 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 
-namespace UnimonterCistic.Ui
+namespace KlimaMonsterCistic.Ui
 {
-    /// <summary>Záhlaví s příšerkou, stavem počítače a místem na disku.</summary>
+    /// <summary>Záhlaví s logem, příšerou, stavem počítače a místem na disku.</summary>
     internal sealed class Header : Control
     {
         private string status = "Zjišťuji stav počítače…";
         private string disk = "";
         private double used = -1;
 
-        public Header(string title)
+        public Header()
         {
-            Text = title;
+            Text = "KlimaMonster Čistič PC";
+            BackColor = Theme.Night;
             DoubleBuffered = true;
             ResizeRedraw = true;
             TabStop = false;
         }
 
-        public static int PreferredHeight => Theme.Px(92);
+        public static int PreferredHeight => Theme.Px(118);
 
         public string Status { set { status = value; AccessibleDescription = value; Invalidate(); } }
 
@@ -36,30 +37,35 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            using (var brush = new LinearGradientBrush(ClientRectangle, Theme.HeaderFrom, Theme.HeaderTo, 0f)) g.FillRectangle(brush, ClientRectangle);
+            g.Clear(Theme.Night);
             Theme.Smooth(g);
-            var mascot = Theme.Px(72);
-            g.DrawImage(Theme.Picture("priserka"), new Rectangle(Theme.Px(20), (Height - mascot) / 2, mascot, mascot));
 
-            var gauge = used >= 0 ? Theme.Px(230) : 0;
-            var left = Theme.Px(106);
-            var width = Width - left - gauge - Theme.Px(48);
-            // Písmo se na přechod kreslí přes GDI+, protože GDI neumí průhledné pozadí.
-            using (var white = new SolidBrush(Color.White))
-            using (var pale = new SolidBrush(Theme.Tint))
-            using (var oneLine = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter })
-            {
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                g.DrawString(Text, Theme.Text(18, FontStyle.Bold), white, new RectangleF(left, Theme.Px(15), width, Theme.Px(36)), oneLine);
-                g.DrawString(status, Theme.Text(10), pale, new RectangleF(left + Theme.Px(1), Theme.Px(51), width, Theme.Px(24)), oneLine);
-                if (used < 0) return;
-                var x = Width - gauge - Theme.Px(24);
-                g.DrawString(disk, Theme.Text(9.5f), pale, new RectangleF(x - Theme.Px(3), Theme.Px(26), gauge + Theme.Px(6), Theme.Px(22)), oneLine);
-                var bar = new RectangleF(x, Theme.Px(52), gauge, Theme.Px(10));
-                Theme.Fill(g, bar, Theme.Px(5), Color.FromArgb(70, 255, 255, 255));
-                bar.Width = Math.Max(bar.Height, (float)(bar.Width * used));
-                Theme.Fill(g, bar, Theme.Px(5), used > 0.9 ? Color.FromArgb(255, 180, 90) : Theme.Lime);
-            }
+            // Hlava je větší než záhlaví: je z ní vidět to hlavní, oči a tlama.
+            var head = Theme.Picture("prisera");
+            var headWidth = Theme.Px(172);
+            var headHeight = headWidth * head.Height / head.Width;
+            var headLeft = Width - headWidth - Theme.Px(14);
+            g.DrawImage(head, new Rectangle(headLeft, -headHeight * 14 / 100, headWidth, headHeight));
+
+            var logo = Theme.Picture("logo");
+            var logoHeight = Theme.Px(84);
+            var logoWidth = logoHeight * logo.Width / logo.Height;
+            g.DrawImage(logo, new Rectangle(Theme.Px(14), Theme.Px(3), logoWidth, logoHeight));
+
+            var titleLeft = Theme.Px(14) + logoWidth + Theme.Px(12);
+            var titleWidth = Theme.TextSize("Čistič PC", Theme.Text(17, FontStyle.Bold)).Width + Theme.Px(4);
+            var gauge = Math.Min(Theme.Px(216), headLeft - titleLeft - titleWidth - Theme.Px(38));
+            var gaugeLeft = headLeft - gauge - Theme.Px(14);
+            Theme.DrawLine(g, "Čistič PC", Theme.Text(17, FontStyle.Bold), new Rectangle(titleLeft, Theme.Px(24), titleWidth, Theme.Px(34)), Theme.Ink);
+            Theme.DrawLine(g, status, Theme.Text(10), new Rectangle(Theme.Px(26), Theme.Px(86), Math.Max(1, headLeft - Theme.Px(30)), Theme.Px(22)), Theme.Muted);
+            using (var line = new SolidBrush(Theme.Brand)) g.FillRectangle(line, 0, Height - Theme.Px(3), Width, Theme.Px(3));
+            if (used < 0) return;
+
+            Theme.DrawLine(g, disk, Theme.Text(9.5f), new Rectangle(gaugeLeft, Theme.Px(26), gauge, Theme.Px(20)), Theme.Ink);
+            var bar = new RectangleF(gaugeLeft, Theme.Px(50), gauge, Theme.Px(10));
+            Theme.Fill(g, bar, Theme.Px(5), Theme.Tint);
+            bar.Width = Math.Max(bar.Height, (float)(bar.Width * used));
+            Theme.Fill(g, bar, Theme.Px(5), used > 0.9 ? Theme.Bright : Theme.Ice);
         }
     }
 
@@ -105,13 +111,13 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
+            g.Clear(Theme.Panel);
             Theme.Smooth(g);
-            if (hover && Enabled) Theme.Fill(g, ClientRectangle, Theme.Px(10), Color.FromArgb(242, 250, 251));
-            if (Focused && ShowFocusCues) Theme.Fill(g, ClientRectangle, Theme.Px(10), Color.FromArgb(242, 250, 251), Theme.Brand);
+            if (hover && Enabled) Theme.Fill(g, ClientRectangle, Theme.Px(10), Theme.Tint);
+            if (Focused && ShowFocusCues) Theme.Fill(g, ClientRectangle, Theme.Px(10), Theme.Tint, Theme.Ice);
 
             var tile = new Rectangle(Theme.Px(6), Theme.Px(7), Theme.Px(34), Theme.Px(34));
-            Theme.Fill(g, tile, Theme.Px(9), Theme.Tint);
+            Theme.Fill(g, tile, Theme.Px(9), hover && Enabled ? Theme.Line : Theme.Tint);
             var inner = Theme.Px(20);
             g.DrawImage(Theme.Picture(picture), new Rectangle(tile.X + (tile.Width - inner) / 2, tile.Y + (tile.Height - inner) / 2, inner, inner));
 
@@ -119,11 +125,11 @@ namespace UnimonterCistic.Ui
             var sizeWidth = size.Length > 0 ? Theme.TextSize(size, TitleFont).Width + Theme.Px(4) : 0;
             var line = new Rectangle(TextLeft, Theme.Px(5), width, Theme.Px(22));
             Theme.DrawLine(g, Text, TitleFont, new Rectangle(line.X, line.Y, width - sizeWidth, line.Height), Enabled ? Theme.Ink : Theme.Muted);
-            if (sizeWidth > 0) Theme.DrawLine(g, size, TitleFont, line, Theme.Brand, TextFormatFlags.Right);
+            if (sizeWidth > 0) Theme.DrawLine(g, size, TitleFont, line, Theme.Ice, TextFormatFlags.Right);
             Theme.DrawText(g, description, DescriptionFont, new Rectangle(TextLeft, Theme.Px(28), width, Height - Theme.Px(28)), caution ? Theme.Caution : Theme.Muted);
 
             var track = new RectangleF(Width - Theme.Px(44), Theme.Px(13), Theme.Px(38), Theme.Px(21));
-            Theme.Fill(g, track, track.Height / 2, !Enabled ? Theme.Line : Checked ? Theme.Brand : Color.FromArgb(125, 150, 156));
+            Theme.Fill(g, track, track.Height / 2, !Enabled ? Theme.Line : Checked ? Theme.Brand : Theme.Off);
             var knob = track.Height - Theme.Px(5);
             var knobX = Checked ? track.Right - knob - Theme.Px(2.5f) : track.X + Theme.Px(2.5f);
             using (var white = new SolidBrush(Color.White)) g.FillEllipse(white, knobX, track.Y + (track.Height - knob) / 2, knob, knob);
@@ -153,16 +159,16 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(small ? Color.White : Theme.Ground);
+            g.Clear(small ? Theme.Panel : Theme.Ground);
             Theme.Smooth(g);
-            var fill = !Enabled ? Theme.Ground : Checked ? (small ? Theme.Tint : Theme.Brand) : hover ? Theme.Tint : Color.White;
-            var border = !Enabled ? Theme.Line : Checked || (Focused && ShowFocusCues) ? Theme.Brand : Theme.Line;
+            var fill = !Enabled ? Theme.Ground : Checked ? (small ? Theme.Tint : Theme.Brand) : hover ? Theme.Tint : Theme.Panel;
+            var border = !Enabled ? Theme.Line : Checked || (Focused && ShowFocusCues) ? Theme.Bright : Theme.Line;
             Theme.Fill(g, ClientRectangle, Height, fill, border);
             if (Focused && ShowFocusCues && !small)
             {
                 var ring = ClientRectangle;
                 ring.Inflate(-Theme.Px(3), -Theme.Px(3));
-                using (var pen = new Pen(Checked ? Color.White : Theme.Brand))
+                using (var pen = new Pen(Checked ? Color.White : Theme.Ice))
                 using (var path = Theme.Round(ring, Height)) g.DrawPath(pen, path);
             }
             Theme.DrawLine(g, Text, Font, ClientRectangle, !Enabled ? Theme.Muted : Checked && !small ? Color.White : Theme.Ink, TextFormatFlags.HorizontalCenter);
@@ -235,19 +241,19 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
+            g.Clear(Theme.Panel);
             Theme.Smooth(g);
             var primary = look == ButtonLook.Primary;
             Color fill, text;
             if (!Enabled) { fill = Theme.Ground; text = Theme.Muted; }
             else if (primary) { fill = hover || pressed ? Theme.BrandDark : Theme.Brand; text = Color.White; }
-            else { fill = hover || pressed ? Theme.Tint : Color.White; text = Theme.BrandDark; }
+            else { fill = hover || pressed ? Theme.Line : Theme.Tint; text = Theme.Ink; }
             Theme.Fill(g, ClientRectangle, Height, fill, primary && Enabled ? fill : Theme.Line);
             if (Focused && ShowFocusCues)
             {
                 var ring = ClientRectangle;
                 ring.Inflate(-Theme.Px(4), -Theme.Px(4));
-                using (var pen = new Pen(primary ? Color.White : Theme.Brand, Theme.Px(1.5f)))
+                using (var pen = new Pen(primary ? Color.White : Theme.Ice, Theme.Px(1.5f)))
                 using (var path = Theme.Round(ring, Height)) g.DrawPath(pen, path);
             }
             var area = ClientRectangle;
@@ -256,7 +262,7 @@ namespace UnimonterCistic.Ui
                 var textWidth = Theme.TextSize(Text, Font).Width;
                 var x = (Width - textWidth - GlyphSpace) / 2f;
                 float middle = Height / 2f, half = Theme.Px(8);
-                using (var brush = new SolidBrush(Enabled ? Theme.Lime : Theme.Line))
+                using (var brush = new SolidBrush(Enabled ? Color.White : Theme.Off))
                     g.FillPolygon(brush, new[] { new PointF(x, middle - half), new PointF(x + half * 1.7f, middle), new PointF(x, middle + half) });
                 area = new Rectangle((int)x + GlyphSpace, 0, textWidth + Theme.Px(6), Height);
                 Theme.DrawLine(g, Text, Font, area, text);
@@ -276,7 +282,7 @@ namespace UnimonterCistic.Ui
         public Footer(string text, params ActionButton[] buttons)
         {
             this.buttons = buttons;
-            BackColor = Color.White;
+            BackColor = Theme.Panel;
             DoubleBuffered = true;
             ResizeRedraw = true;
             note = new TextBlock(text, 9.5f, Theme.Muted);
@@ -340,7 +346,7 @@ namespace UnimonterCistic.Ui
         {
             e.Graphics.Clear(Theme.Ground);
             Theme.Smooth(e.Graphics);
-            Theme.Fill(e.Graphics, ClientRectangle, Height, Theme.Line);
+            Theme.Fill(e.Graphics, ClientRectangle, Height, Theme.Tint);
             var done = new RectangleF(0, 0, Math.Max(Height, (float)(Width * value)), Height);
             if (value <= 0 || done.Height <= 0) return;
             using (var brush = new LinearGradientBrush(new RectangleF(-1, 0, Width + 2, Height), Theme.Brand, Theme.Bright, 0f))
@@ -360,7 +366,7 @@ namespace UnimonterCistic.Ui
             this.step = step;
             Text = step.Title;
             TabStop = false;
-            BackColor = Color.White;
+            BackColor = Theme.Panel;
             AccessibleRole = AccessibleRole.ListItem;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Sync();
@@ -387,7 +393,7 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
+            g.Clear(Theme.Panel);
             Theme.Smooth(g);
             var color = Theme.StateColor(state);
             DrawBadge(g, new RectangleF(Theme.Px(6), Theme.Px(7), Theme.Px(24), Theme.Px(24)), color);
@@ -414,7 +420,7 @@ namespace UnimonterCistic.Ui
             }
             using (var brush = new SolidBrush(color)) g.FillEllipse(brush, r);
             PointF At(float x, float y) => new PointF(r.X + r.Width * x, r.Y + r.Height * y);
-            using (var pen = new Pen(Color.White, Theme.Px(2.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var pen = new Pen(Theme.Night, Theme.Px(2.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
                 switch (state)
                 {
@@ -456,7 +462,7 @@ namespace UnimonterCistic.Ui
             var g = e.Graphics;
             g.Clear(Theme.Ground);
             Theme.Smooth(g);
-            Theme.Fill(g, ClientRectangle, Theme.Px(14), Color.White, Theme.Line);
+            Theme.Fill(g, ClientRectangle, Theme.Px(14), Theme.Panel, Theme.Line);
             var width = Width - Theme.Px(36);
             Theme.DrawLine(g, value, Theme.Text(20, FontStyle.Bold), new Rectangle(Theme.Px(18), Theme.Px(10), width, Theme.Px(40)), color);
             Theme.DrawLine(g, Text, Theme.Text(9.5f), new Rectangle(Theme.Px(18), Theme.Px(51), width, Theme.Px(22)), Theme.Muted);

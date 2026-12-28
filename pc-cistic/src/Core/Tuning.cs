@@ -5,7 +5,7 @@ using System.Management;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace UnimonterCistic.Core
+namespace KlimaMonsterCistic.Core
 {
     internal static class Tuning
     {
@@ -66,7 +66,7 @@ namespace UnimonterCistic.Core
                 using (var restore = new ManagementClass(@"root\default", "SystemRestore", null))
                 {
                     var code = Convert.ToInt32(restore.InvokeMethod("CreateRestorePoint",
-                        new object[] { "Unimonter Čistič PC", ModifySettings, BeginSystemChange }));
+                        new object[] { "KlimaMonster Čistič PC", ModifySettings, BeginSystemChange }));
                     if (code != 0) return StepResult.Warn(failed);
                 }
                 // Windows vytvoří nejvýš jeden bod za 24 hodin a další pokusy mlčky ignoruje.

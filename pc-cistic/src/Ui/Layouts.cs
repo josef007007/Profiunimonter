@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace UnimonterCistic.Ui
+namespace KlimaMonsterCistic.Ui
 {
     /// <summary>Skládá prvky pod sebe na celou šířku. Výšku si každý prvek určí podle šířky sám.</summary>
     internal class Stack : Panel
@@ -66,7 +66,7 @@ namespace UnimonterCistic.Ui
         }
     }
 
-    /// <summary>Bílá zaoblená karta s nadpisem.</summary>
+    /// <summary>Zaoblená karta s nadpisem.</summary>
     internal sealed class Card : Stack
     {
         private readonly string title;
@@ -74,8 +74,8 @@ namespace UnimonterCistic.Ui
         public Card(string title, params Control[] children) : base(2, children)
         {
             this.title = title;
-            BackColor = Color.White;
-            foreach (Control child in children) child.BackColor = Color.White;
+            BackColor = Theme.Panel;
+            foreach (Control child in children) child.BackColor = Theme.Panel;
         }
 
         protected override Padding Inset => new Padding(Theme.Px(14), Theme.Px(title == null ? 12 : 42), Theme.Px(14), Theme.Px(10));
@@ -84,7 +84,7 @@ namespace UnimonterCistic.Ui
         {
             e.Graphics.Clear(Theme.Ground);
             Theme.Smooth(e.Graphics);
-            Theme.Fill(e.Graphics, ClientRectangle, Theme.Px(14), Color.White, Theme.Line);
+            Theme.Fill(e.Graphics, ClientRectangle, Theme.Px(14), Theme.Panel, Theme.Line);
             if (title != null)
                 Theme.DrawLine(e.Graphics, title, Theme.Text(12.5f, FontStyle.Bold),
                     new Rectangle(Theme.Px(20), Theme.Px(10), Width - Theme.Px(40), Theme.Px(28)), Theme.Ink);
@@ -103,6 +103,7 @@ namespace UnimonterCistic.Ui
             this.margin = margin;
             AutoScroll = true;
             BackColor = Theme.Ground;
+            Theme.DarkScrollbars(this);
             Controls.Add(content);
         }
 

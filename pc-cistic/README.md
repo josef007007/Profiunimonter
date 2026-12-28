@@ -1,11 +1,11 @@
-# Unimonter Čistič PC
+# KlimaMonster Čistič PC
 
 Aplikace pro Windows 10 a 11, která na jedno potvrzení vyčistí počítač, najde malware, odinstaluje
-nepotřebné programy a zrychlí ho. Je to jeden soubor `UnimonterCistic.exe`, nic se neinstaluje.
+nepotřebné programy a zrychlí ho. Je to jeden soubor `KlimaMonsterCistic.exe`, nic se neinstaluje.
 
 ## Použití
 
-1. Uložte si práci, zavřete prohlížeč a spusťte `UnimonterCistic.exe`.
+1. Uložte si práci, zavřete prohlížeč a spusťte `KlimaMonsterCistic.exe`.
 2. Windows se jednou zeptá na oprávnění správce. Potvrďte.
 3. Projděte záložky a upravte, co se má provést. Rozumný výběr je předvyplněný.
 4. Klikněte na **Spustit vše**. Od té chvíle se aplikace na nic neptá a na konci ukáže výsledek.
@@ -39,7 +39,7 @@ Tlačítko **Vrátit změny nastavení** obnoví programy po startu, napájení,
 Smazané soubory a odinstalované programy se nevrátí. Před prací aplikace navíc vytvoří bod obnovení,
 pokud je ve Windows zapnutá Ochrana systému.
 
-Zprávy o posledních 20 bězích jsou v `C:\Program Files\Unimonter\CisticPC\Zpravy`.
+Zprávy o posledních 20 bězích jsou v `C:\Program Files\KlimaMonster\CisticPC\Zpravy`.
 
 ## Pro vývojáře
 
@@ -49,8 +49,9 @@ C# a WinForms pro .NET Framework 4.8, který je součástí Windows. Sestavení 
 dotnet build pc-cistic/src -c Release
 ```
 
-Barvy a písma jsou v `src/Ui/Theme.cs`. Ikona aplikace a obrázky vznikají z vektorů v `assets/vykresli.js`.
+Barvy a písma jsou v `src/Ui/Theme.cs`. Příšeru vystřihuje z návrhu polepu vozu `assets/priprav_priseru.py`,
+logo, ikonu aplikace a obrázky úkonů kreslí `assets/vykresli.js`.
 
 Workflow `.github/workflows/pc-cistic.yml` aplikaci sestaví a spustí naostro na jednorázových počítačích
 s Windows Server a Windows 11. Testy, které skutečně mažou a odinstalovávají, se bez proměnné
-`UNIMONTER_JEDNORAZOVY_POCITAC=1` přeskočí. Na vlastním počítači ji nenastavujte.
+`KLIMAMONSTER_JEDNORAZOVY_POCITAC=1` přeskočí. Na vlastním počítači ji nenastavujte.

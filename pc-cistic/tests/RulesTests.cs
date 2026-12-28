@@ -1,9 +1,9 @@
 using System;
 using System.Xml.Linq;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 using Xunit;
 
-namespace UnimonterCistic.Tests
+namespace KlimaMonsterCistic.Tests
 {
     public class RulesTests
     {

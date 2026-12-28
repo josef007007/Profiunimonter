@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 
-namespace UnimonterCistic.Ui
+namespace KlimaMonsterCistic.Ui
 {
     /// <summary>Jediná obrazovka, kde se něco vybírá a potvrzuje.</summary>
     internal sealed class StartPage : Panel
@@ -51,13 +50,13 @@ namespace UnimonterCistic.Ui
         public StartPage()
         {
             BackColor = Theme.Ground;
-            var kinds = new PillRow(52, 2, 8, quick, full) { BackColor = Color.White };
+            var kinds = new PillRow(52, 2, 8, quick, full) { BackColor = Theme.Panel };
             scroller = new Scroller(new Stack(12,
                 new Columns(12,
                     new Card("Čištění", temp, browsers, bin, errors, updates, components),
                     new Stack(12, new Card("Malware", malware, kinds), new Card("Výkon", disks, power, effects))),
-                new Card(null, new Columns(12, restore, weekly) { BackColor = Color.White })), 24);
-            foreach (var row in new[] { restore, weekly }) row.BackColor = Color.White;
+                new Card(null, new Columns(12, restore, weekly) { BackColor = Theme.Panel })), 24);
+            foreach (var row in new[] { restore, weekly }) row.BackColor = Theme.Panel;
             malware.CheckedChanged += (s, e) => quick.Enabled = full.Enabled = malware.Checked;
 
             pages = new Control[] { scroller, programs, storeApps, startup };
@@ -175,7 +174,8 @@ namespace UnimonterCistic.Ui
         private readonly ListView list = new ListView
         {
             View = View.Details, CheckBoxes = true, FullRowSelect = true, ShowItemToolTips = true, BorderStyle = BorderStyle.None,
-            HeaderStyle = ColumnHeaderStyle.Nonclickable, Font = Theme.Text(10), ForeColor = Theme.Ink,
+            // Názvy sloupců kreslí stránka, záhlaví seznamu od Windows by zůstalo bílé.
+            HeaderStyle = ColumnHeaderStyle.None, Font = Theme.Text(10), ForeColor = Theme.Ink, BackColor = Theme.Panel,
             // Průhledný obrázek určuje výšku řádku, jinak by byly řádky namačkané.
             SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(28)) },
         };
@@ -205,10 +205,7 @@ namespace UnimonterCistic.Ui
                 if (e.Item?.Tag == null) return;
                 if (e.Item.Checked ? selected.Add(e.Item.Tag) : selected.Remove(e.Item.Tag)) SelectionChanged?.Invoke();
             };
-            list.HandleCreated += (s, e) =>
-            {
-                if (Environment.OSVersion.Platform == PlatformID.Win32NT) SetWindowTheme(list.Handle, "Explorer", null);
-            };
+            Theme.DarkScrollbars(list);
         }
 
         public int SelectedCount => selected.Count;
@@ -232,6 +229,8 @@ namespace UnimonterCistic.Ui
             Invalidate();
         }
 
+        private static int HeaderHeight => Theme.Px(30);
+
         private Rectangle Box => new Rectangle(Theme.Px(24), explanation.Bottom + Theme.Px(10), Math.Max(1, Width - Theme.Px(48)),
             Math.Max(1, Height - explanation.Bottom - Theme.Px(26)));
 
@@ -242,6 +241,8 @@ namespace UnimonterCistic.Ui
             explanation.SetBounds(Theme.Px(26), Theme.Px(6), width, explanation.HeightFor(width));
             var inside = Box;
             inside.Inflate(-Theme.Px(10), -Theme.Px(10));
+            inside.Y += HeaderHeight;
+            inside.Height = Math.Max(1, inside.Height - HeaderHeight);
             list.Bounds = inside;
             var room = inside.Width - SystemInformation.VerticalScrollBarWidth - 4;
             for (var i = 0; i < shares.Length; i++) list.Columns[i].Width = Math.Max(Theme.Px(40), room * shares[i] / 100);
@@ -250,12 +251,20 @@ namespace UnimonterCistic.Ui
         protected override void OnPaint(PaintEventArgs e)
         {
             Theme.Smooth(e.Graphics);
-            Theme.Fill(e.Graphics, Box, Theme.Px(14), Color.White, Theme.Line);
+            Theme.Fill(e.Graphics, Box, Theme.Px(14), Theme.Panel, Theme.Line);
             if (list.Items.Count == 0)
+            {
                 Theme.DrawLine(e.Graphics, empty, Theme.Text(11), Box, Theme.Muted, TextFormatFlags.HorizontalCenter);
+                return;
+            }
+            var x = list.Left;
+            foreach (ColumnHeader column in list.Columns)
+            {
+                Theme.DrawLine(e.Graphics, column.Text, Theme.Text(9.5f, FontStyle.Bold),
+                    new Rectangle(x + Theme.Px(6), list.Top - HeaderHeight, column.Width - Theme.Px(8), HeaderHeight - Theme.Px(4)), Theme.Ice);
+                x += column.Width;
+            }
+            using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, list.Left, list.Top - Theme.Px(3), list.Right, list.Top - Theme.Px(3));
         }
-
-        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
-        private static extern int SetWindowTheme(IntPtr window, string app, string ids);
     }
 }

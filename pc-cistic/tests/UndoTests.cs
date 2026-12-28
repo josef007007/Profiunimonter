@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Win32;
-using UnimonterCistic.Core;
+using KlimaMonsterCistic.Core;
 using Xunit;
 
-namespace UnimonterCistic.Tests
+namespace KlimaMonsterCistic.Tests
 {
     [Trait("Potrebuje", "Windows")]
     public sealed class UndoTests : IDisposable
     {
-        private const string Box = @"Software\UnimonterCisticTest";
+        private const string Box = @"Software\KlimaMonsterCisticTest";
         private const string Full = @"HKEY_CURRENT_USER\" + Box;
         private readonly UndoStore undo = new UndoStore(Full + @"\Undo");
 
