@@ -73,8 +73,14 @@ namespace UnimonterCistic.Tests
         }
 
         [Fact]
-        public void WindowShowsPlanAndResult() => OnUiThread(async () =>
+        public void WorksAt100Percent() => WindowShowsPlanAndResult(1f, "");
+
+        [Fact]
+        public void WorksAt150Percent() => WindowShowsPlanAndResult(1.5f, "150-");
+
+        private static void WindowShowsPlanAndResult(float scale, string prefix) => OnUiThread(async () =>
         {
+            Theme.Scale = scale;
             using (var form = new MainForm(_ => Demo(), DemoRun))
             {
                 form.Show();
@@ -82,7 +88,8 @@ namespace UnimonterCistic.Tests
                 for (var tab = 0; tab < 4; tab++)
                 {
                     form.StartPage.ShowTab(tab);
-                    await Save(form, "start-" + (tab + 1));
+                    await Save(form, prefix + "start-" + (tab + 1));
+                    AssertNothingOverlaps(form);
                 }
 
                 var plan = form.StartPage.BuildPlan();
@@ -94,14 +101,29 @@ namespace UnimonterCistic.Tests
                 Assert.False(plan.ReduceEffects);
 
                 Find<Button>(form, "Spustit vše").PerformClick();
-                await Until(() => Descendants(form).OfType<Label>().Any(l => l.Text == "Hotovo, něco si zaslouží pozornost"));
+                await Until(() => Descendants(form).OfType<TextBlock>().Any(l => l.Text == "Hotovo, něco si zaslouží pozornost"));
                 Assert.True(Find<Button>(form, "Zavřít").Visible);
                 Assert.False(Find<Button>(form, "Zastavit").Visible);
-                await Save(form, "vysledek");
+                await Save(form, prefix + "vysledek");
+                AssertNothingOverlaps(form);
                 form.Size = form.MinimumSize;
-                await Save(form, "vysledek-male-okno");
+                await Save(form, prefix + "vysledek-male-okno");
+                AssertNothingOverlaps(form);
             }
         });
+
+        /// <summary>Viditelné prvky vedle sebe se nesmí překrývat ani vyčnívat ze svého rámu do šířky.</summary>
+        private static void AssertNothingOverlaps(Control parent)
+        {
+            var visible = parent.Controls.Cast<Control>().Where(c => c.Visible).ToList();
+            foreach (var control in visible)
+            {
+                Assert.True(control.Left >= 0 && control.Right <= parent.Width, control.GetType().Name + " \"" + control.Text + "\" vyčnívá.");
+                foreach (var other in visible.Where(o => o != control))
+                    Assert.False(control.Bounds.IntersectsWith(other.Bounds), control.GetType().Name + " \"" + control.Text + "\" překrývá " + other.GetType().Name + " \"" + other.Text + "\".");
+                AssertNothingOverlaps(control);
+            }
+        }
 
         private static T Find<T>(Control parent, string text) where T : Control =>
             Descendants(parent).OfType<T>().First(c => c.Text == text);

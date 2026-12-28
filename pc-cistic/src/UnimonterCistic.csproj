@@ -26,6 +26,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
     <Reference Include="System.ServiceProcess" />
+    <EmbeddedResource Include="Assets\*.png" LogicalName="%(Filename)" />
     <InternalsVisibleTo Include="UnimonterCistic.Tests" />
   </ItemGroup>
 </Project>

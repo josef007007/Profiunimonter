@@ -86,6 +86,16 @@ namespace UnimonterCistic.Tests
                 Assert.Equal(StepState.Warning, Malware.Defender(Context(), ScanKind.Quick, false).State);
                 return;
             }
+            // Počítače GitHubu mají z kontroly vyloučené celé disky. Aplikace na to musí upozornit.
+            var excluded = Malware.Exclusions();
+            var before = Malware.Defender(Context(), false, "-ScanType 3 -File \"" + Environment.SystemDirectory + "\\drivers\\etc\"", TimeSpan.FromMinutes(20));
+            Assert.Equal(excluded.Count > 0, before.Details.Any(d => d.StartsWith("Nekontroluje se: ")));
+            Assert.Equal(excluded.Count > 0 ? StepState.Warning : StepState.Done, before.State);
+            var cleared = Proc.PowerShell("$p = Get-MpPreference; if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
+                "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
+                "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
+            Assert.True(cleared.Ok, cleared.Output);
+
             // EICAR: neškodný soubor, na který podle dohody výrobců reaguje každý antivirus.
             var folder = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test");
             var file = Path.Combine(folder, "eicar.com");
@@ -94,7 +104,8 @@ namespace UnimonterCistic.Tests
             catch (IOException) { /* zachytila ho už ochrana v reálném čase */ }
 
             var result = Malware.Defender(Context(), true, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
-            Note("defender", result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details));
+            Note("defender", "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary +
+                "\nPo odebrání: " + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details));
             Assert.True(result.Threats >= 1, result.Summary);
             Assert.Equal(StepState.Done, result.State);
             Assert.False(File.Exists(file));

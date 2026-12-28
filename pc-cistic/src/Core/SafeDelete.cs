@@ -41,7 +41,9 @@ namespace UnimonterCistic.Core
 
             using (var pin = Pin(path, dryRun))
             {
-                if (pin == null || !string.Equals(FinalPath(pin), path, StringComparison.OrdinalIgnoreCase))
+                // Kontrola cesty odhalí odkaz v nadřazených složkách, IsRealDirectory odkaz místo složky samotné.
+                if (pin == null || !IsRealDirectory(pin) ||
+                    !string.Equals(FinalPath(pin), path, StringComparison.OrdinalIgnoreCase))
                 {
                     stats.Skipped++;
                     return;

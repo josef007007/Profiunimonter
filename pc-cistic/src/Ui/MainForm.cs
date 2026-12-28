@@ -19,9 +19,9 @@ namespace UnimonterCistic.Ui
         private readonly Func<CancellationToken, Snapshot> load;
         private readonly RunPlan run;
         private readonly CancellationTokenSource cancel = new CancellationTokenSource();
-        private readonly Label subtitle = Theme.Label("Zjišťuji stav počítače…", 10f, Color.FromArgb(203, 213, 225));
-        private readonly StartPage startPage = new StartPage();
-        private readonly ProgressPage progressPage = new ProgressPage { Visible = false };
+        private readonly Header header = new Header(AppName) { Dock = DockStyle.Top, Height = Header.PreferredHeight };
+        private readonly StartPage startPage = new StartPage { Dock = DockStyle.Fill };
+        private readonly ProgressPage progressPage = new ProgressPage { Dock = DockStyle.Fill, Visible = false };
         private Snapshot snapshot;
         private Core.Report report;
         private bool working, closeWhenDone;
@@ -33,23 +33,17 @@ namespace UnimonterCistic.Ui
             SuspendLayout();
             Text = AppName;
             Font = Theme.Text(9.75f);
-            AutoScaleDimensions = new SizeF(96, 96);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(960, 720);
-            MinimumSize = new Size(760, 520);
+            // Rozměry se násobí přes Theme.Px, automatické zvětšování by je zvětšilo podruhé.
+            AutoScaleMode = AutoScaleMode.None;
+            var screen = Screen.PrimaryScreen.WorkingArea.Size;
+            var frame = SystemInformation.CaptionHeight + 2 * SystemInformation.FrameBorderSize.Height;
+            ClientSize = new Size(Math.Min(Theme.Px(1040), screen.Width - 2 * SystemInformation.FrameBorderSize.Width),
+                Math.Min(Theme.Px(730), screen.Height - frame));
+            MinimumSize = new Size(Math.Min(Theme.Px(820), screen.Width), Math.Min(Theme.Px(560), screen.Height));
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.White;
+            BackColor = Theme.Ground;
             try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); }
             catch (ArgumentException) { /* spuštěno ze síťové složky */ }
-
-            var header = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, BackColor = Theme.Ink, Padding = new Padding(24, 14, 24, 14),
-            };
-            var title = Theme.Label(AppName, 16f, Color.White, FontStyle.Bold);
-            title.Margin = subtitle.Margin = Padding.Empty;
-            header.Controls.Add(title);
-            header.Controls.Add(subtitle);
 
             Controls.Add(startPage);
             Controls.Add(progressPage);
@@ -80,15 +74,15 @@ namespace UnimonterCistic.Ui
             catch (OperationCanceledException) { return; }
             catch (Exception error)
             {
-                if (!IsDisposed) subtitle.Text = "Stav počítače se nepodařilo zjistit: " + error.GetBaseException().Message;
+                if (!IsDisposed) header.Status = "Stav počítače se nepodařilo zjistit: " + error.GetBaseException().Message;
                 return;
             }
             if (IsDisposed) return;
-            var protection = snapshot.DefenderRuns ? "chrání ho Microsoft Defender"
-                : snapshot.OtherAntiviruses.Count > 0 ? "chrání ho " + string.Join(", ", snapshot.OtherAntiviruses)
-                : "počítač teď nechrání žádný antivirus";
-            subtitle.Text = "Disk " + snapshot.Drive + " má volno " + Format.Size(snapshot.DriveFree) + " z " +
-                Format.Size(snapshot.DriveTotal) + ", " + protection + ".";
+            var protection = snapshot.DefenderRuns ? "Počítač chrání Microsoft Defender."
+                : snapshot.OtherAntiviruses.Count > 0 ? "Počítač chrání " + string.Join(", ", snapshot.OtherAntiviruses) + "."
+                : "Počítač teď nechrání žádný antivirus.";
+            header.Status = protection;
+            header.ShowDisk(snapshot.Drive, snapshot.DriveFree, snapshot.DriveTotal);
             startPage.Fill(snapshot);
             startPage.UndoAvailable = UndoAvailable();
         }

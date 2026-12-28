@@ -30,7 +30,7 @@ namespace UnimonterCistic.Core
         private static readonly Regex Shared = new Regex(
             @"Visual C\+\+|\.NET|DirectX|WebView2|Windows SDK|Redistributable|Runtime|Ovlada[čc]|Chipset|" +
             @"\bDrivers?\b(?! (Booster|Easy|Updater|Support|Genius))|" +
-            @"Update Health Tools|Unimonter",
+            @"Update Health Tools|Unimonter|^Microsoft Edge",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         // Známé nevyžádané programy: přesměrování prohlížeče, falešné „opraváře“ a lišty.
