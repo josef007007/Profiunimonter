@@ -99,8 +99,9 @@ namespace KlimaMonsterCistic.Tests
             Assert.True(cleared.Ok, cleared.Output);
 
             // EICAR: neškodný soubor, na který podle dohody výrobců reaguje každý antivirus.
-            // Opakuje se, protože nález zapsaný se zpožděním se jednou mohl přehlédnout.
-            var log = "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary;
+            // Opakuje se, protože jeden nález by mohl být náhoda.
+            var log = "Výjimky: " + string.Join(", ", excluded) + "\nPřed odebráním: " + before.State + ": " + before.Summary +
+                "\n" + WaitUntilScanned(Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test-1"));
             var failures = 0;
             for (var round = 1; round <= 4; round++)
             {
@@ -120,6 +121,21 @@ namespace KlimaMonsterCistic.Tests
             }
             Note("defender", log);
             Assert.True(failures == 0, log);
+        }
+
+        /// <summary>
+        /// Odebraná výjimka zmizí z nastavení hned, ale ptáme se Defenderu, jestli už podle ní opravdu nejedná.
+        /// </summary>
+        private static string WaitUntilScanned(string path)
+        {
+            var log = "";
+            for (var watch = Stopwatch.StartNew(); ; Thread.Sleep(1000))
+            {
+                var check = Proc.Run(Malware.MpCmdRun(), "-CheckExclusion -Path \"" + path + "\"", TimeSpan.FromMinutes(1), CancellationToken.None);
+                log += "Dotaz na výjimku po " + watch.Elapsed.TotalSeconds.ToString("0.0") + " s: kód " + check.ExitCode + ", " + check.Output.Trim() + "\n";
+                if (check.ExitCode != 0) return log;
+                Assert.True(watch.Elapsed < TimeSpan.FromMinutes(3), log);
+            }
         }
 
         [DisposableMachineFact]
