@@ -131,12 +131,12 @@ namespace KlimaMonsterCistic.Tests
         {
             var cleared = Proc.PowerShell("$p = Get-MpPreference; " +
                 "Add-MpPreference -ExclusionPath (@(Get-Process provjobd* | ForEach-Object { $_.Path; (Get-Item -LiteralPath $_.Path).FullName }) + 'C:\\Users\\*\\AppData\\Local\\Temp\\provjobd.exe*' | Select-Object -Unique); " +
-                "if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }; " +
+                "$old = @($p.ExclusionPath | Where-Object { $_ -and $_ -notlike '*provjobd*' }); if ($old) { Remove-MpPreference -ExclusionPath $old }; " +
                 "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
                 "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
             Assert.True(cleared.Ok, cleared.Output);
             var left = Malware.Exclusions();
-            Assert.True(left != null && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
+            Assert.True(left?.Count > 0 && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
             var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "kontrola-vyjimek");
             Directory.CreateDirectory(path);
             var log = "";
