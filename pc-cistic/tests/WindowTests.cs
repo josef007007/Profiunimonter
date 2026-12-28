@@ -40,6 +40,9 @@ namespace UnimonterCistic.Tests
             },
         };
 
+        /// <summary>Ukázkový běh se u kontroly malwaru zastaví, dokud si test neuloží snímek průběhu.</summary>
+        private static readonly ManualResetEventSlim Continue = new ManualResetEventSlim();
+
         private static Core.Report DemoRun(Plan plan, TargetUser user, List<Step> steps, Action<Step> changed, Action<string> status, CancellationToken cancel)
         {
             StepResult Demo(string title)
@@ -65,6 +68,11 @@ namespace UnimonterCistic.Tests
             {
                 step.State = StepState.Running;
                 changed(step);
+                if (step.Title == "Malware: rychlá kontrola")
+                {
+                    status("Microsoft Defender kontroluje počítač.");
+                    Assert.True(Continue.Wait(TimeSpan.FromSeconds(30)));
+                }
                 step.Result = Demo(step.Title);
                 step.State = step.Result.State;
                 changed(step);
@@ -81,6 +89,7 @@ namespace UnimonterCistic.Tests
         private static void WindowShowsPlanAndResult(float scale, string prefix) => OnUiThread(async () =>
         {
             Theme.Scale = scale;
+            Continue.Reset();
             using (var form = new MainForm(_ => Demo(), DemoRun))
             {
                 form.Show();
@@ -101,6 +110,10 @@ namespace UnimonterCistic.Tests
                 Assert.False(plan.ReduceEffects);
 
                 Find<Button>(form, "Spustit vše").PerformClick();
+                await Until(() => Descendants(form).OfType<TextBlock>().Any(l => l.Text == "Microsoft Defender kontroluje počítač."));
+                await Save(form, prefix + "prubeh");
+                AssertNothingOverlaps(form);
+                Continue.Set();
                 await Until(() => Descendants(form).OfType<TextBlock>().Any(l => l.Text == "Hotovo, něco si zaslouží pozornost"));
                 Assert.True(Find<Button>(form, "Zavřít").Visible);
                 Assert.False(Find<Button>(form, "Zastavit").Visible);

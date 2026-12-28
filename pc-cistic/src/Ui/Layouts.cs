@@ -147,8 +147,14 @@ namespace UnimonterCistic.Ui
         }
 
         public override Size GetPreferredSize(Size proposed) =>
-            new Size(proposed.Width, Theme.TextHeight(Text, Font, proposed.Width));
+            new Size(proposed.Width, HeightFor(proposed.Width));
 
-        protected override void OnPaint(PaintEventArgs e) => Theme.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor);
+        public int HeightFor(int width) => Theme.TextHeight(Text, Font, width - Overhang);
+
+        // Některá písmena o kousek přesahují doleva a bez odsazení by je okraj uřízl.
+        private static int Overhang => Theme.Px(2);
+
+        protected override void OnPaint(PaintEventArgs e) =>
+            Theme.DrawText(e.Graphics, Text, Font, new Rectangle(Overhang, 0, Width - Overhang, Height), ForeColor);
     }
 }

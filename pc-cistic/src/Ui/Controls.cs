@@ -299,7 +299,7 @@ namespace UnimonterCistic.Ui
                 right -= Theme.Px(10);
             }
             var width = Math.Max(1, right - Theme.Px(34));
-            var height = Theme.TextHeight(note.Text, note.Font, width);
+            var height = note.HeightFor(width);
             note.SetBounds(Theme.Px(24), (Height - height) / 2, width, height);
         }
 

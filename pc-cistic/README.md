@@ -23,6 +23,9 @@ Pokračuje se přes **Další informace → Přesto spustit**. Trvale to odstran
 | Výkon | vypnutí zbytečných programů po startu, optimalizace disků (TRIM/defragmentace), napájení Vysoký výkon na stolních počítačích, volitelně vypnutí animací |
 | Pravidelnost | volitelně samočinná údržba každou neděli, už bez dotazu na oprávnění |
 
+Pokud má Defender nastavené výjimky, tedy složky, které nekontroluje, aplikace je ve výsledku vypíše.
+Malware se mezi ně rád zapisuje sám, takže neznámé výjimky odeberte.
+
 ## Co nedělá
 
 - Nemaže dokumenty, fotky, stažené soubory, hesla, historii ani cookies.
@@ -45,6 +48,8 @@ C# a WinForms pro .NET Framework 4.8, který je součástí Windows. Sestavení 
 ```
 dotnet build pc-cistic/src -c Release
 ```
+
+Barvy a písma jsou v `src/Ui/Theme.cs`. Ikona aplikace a obrázky vznikají z vektorů v `assets/vykresli.js`.
 
 Workflow `.github/workflows/pc-cistic.yml` aplikaci sestaví a spustí naostro na jednorázových počítačích
 s Windows Server a Windows 11. Testy, které skutečně mažou a odinstalovávají, se bez proměnné

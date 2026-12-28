@@ -239,7 +239,7 @@ namespace UnimonterCistic.Ui
         {
             base.OnLayout(e);
             var width = Math.Max(1, Width - Theme.Px(52));
-            explanation.SetBounds(Theme.Px(26), Theme.Px(6), width, Theme.TextHeight(explanation.Text, explanation.Font, width));
+            explanation.SetBounds(Theme.Px(26), Theme.Px(6), width, explanation.HeightFor(width));
             var inside = Box;
             inside.Inflate(-Theme.Px(10), -Theme.Px(10));
             list.Bounds = inside;
