@@ -1,0 +1,48 @@
+# Dočasné: proč Defender testovací virus někdy najde, ale neodstraní.
+name: Diagnostika
+
+on:
+  push:
+    paths: ['.github/workflows/pc-cistic-diagnostika.yml', '.github/diagnostika/**']
+
+permissions:
+  contents: read
+
+jobs:
+  github:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        kolikrat: [1, 2, 3]
+    name: nalezy ${{ matrix.os }} ${{ matrix.kolikrat }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\diagnostika\nalezy.ps1 -Out nalezy.txt
+        shell: cmd
+      - run: Write-Host '=== VYPIS'; Get-Content nalezy.txt -Encoding utf8; Write-Host '=== KONEC'
+        shell: pwsh
+        if: always()
+  windows10:
+    strategy:
+      fail-fast: false
+      matrix:
+        kolikrat: [1, 2]
+    name: nalezy Windows 10 ${{ matrix.kolikrat }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ISO: https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo chmod 666 /dev/kvm
+          mkdir -p "$RUNNER_TEMP/napln" && cp .github/diagnostika/nalezy.ps1 "$RUNNER_TEMP/napln/" && cp .github/diagnostika/zkouska.ps1 pc-cistic/tests/win10/zkouska.ps1
+          (sudo apt-get -q update && sudo apt-get -qy install --no-install-recommends qemu-system-x86 qemu-utils genisoimage) > apt.txt 2>&1 &
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/windows.iso" "$ISO"
+          wait $!
+          python3 pc-cistic/tests/win10/pocitac.py "$RUNNER_TEMP/windows.iso" "$RUNNER_TEMP/napln" aplikace "$GITHUB_WORKSPACE/vysledky"
+      - run: echo '=== VYPIS'; cat vysledky/nalezy.txt; echo; echo '=== KONEC'
+        if: always()
