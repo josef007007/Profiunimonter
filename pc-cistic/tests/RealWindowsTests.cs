@@ -105,15 +105,24 @@ namespace KlimaMonsterCistic.Tests
                 var folder = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "eicar-test-" + round);
                 var file = Path.Combine(folder, "eicar.com");
                 Directory.CreateDirectory(folder);
+                // První dva soubory uvidí ochrana hned při zápisu. Další dva na disku leží už předem,
+                // zapíšou se pod výjimkou, a najít je proto musí až kontrola.
+                var alreadyThere = round > 2;
+                if (alreadyThere) SetExclusion(folder, true);
                 try { File.WriteAllText(file, @"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"); }
                 catch (IOException) { /* zachytila ho už ochrana v reálném čase */ }
+                if (alreadyThere)
+                {
+                    SetExclusion(folder, false);
+                    Assert.True(File.Exists(file), "Soubor zmizel ještě před kontrolou.");
+                }
 
                 var written = File.Exists(file);
                 var watch = Stopwatch.StartNew();
                 var result = Malware.Defender(Context(), round == 1, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
                 // Stav Pozor na GitHubu: aplikace správně upozorňuje na výjimku pro provjobd.exe.
                 if (result.Threats < 1 || result.State != (GitHubHelperRuns ? StepState.Warning : StepState.Done) || !result.Summary.StartsWith("Nalezeno a zneškodněno") || File.Exists(file)) failures++;
-                log += "\n\nPokus " + round + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
+                log += "\n\nPokus " + round + (alreadyThere ? " (ležel tam předem)" : "") + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
                     watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions() ?? new List<string> { "nejdou přečíst" }) +
                     "\n" + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details);
             }
@@ -141,12 +150,24 @@ namespace KlimaMonsterCistic.Tests
             Assert.True(left != null && left.Count > 0 == GitHubHelperRuns && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
             var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "kontrola-vyjimek");
             Directory.CreateDirectory(path);
+            return WaitForExclusion(path, false);
+        }
+
+        private static void SetExclusion(string path, bool excluded)
+        {
+            var set = Proc.PowerShell((excluded ? "Add" : "Remove") + "-MpPreference -ExclusionPath '" + path + "'", TimeSpan.FromMinutes(2), CancellationToken.None);
+            Assert.True(set.Ok, set.Output);
+            WaitForExclusion(path, excluded);
+        }
+
+        private static string WaitForExclusion(string path, bool excluded)
+        {
             var log = "";
             for (var watch = Stopwatch.StartNew(); ; Thread.Sleep(1000))
             {
                 var check = Proc.Run(Malware.MpCmdRun(), "-CheckExclusion -Path \"" + path + "\"", TimeSpan.FromMinutes(1), CancellationToken.None);
                 log += "Dotaz na výjimku po " + watch.Elapsed.TotalSeconds.ToString("0.0") + " s: kód " + check.ExitCode + ", " + check.Output.Trim() + "\n";
-                if (check.ExitCode != 0) return log;
+                if (check.ExitCode == 0 == excluded) return log;
                 Assert.True(watch.Elapsed < TimeSpan.FromMinutes(3), log);
             }
         }
