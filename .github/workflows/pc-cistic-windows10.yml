@@ -1,0 +1,54 @@
+# GitHub počítače s Windows 10 nemá. Nainstalují se proto do virtuálního počítače ze zkušební verze od Microsoftu.
+name: Čistič PC na Windows 10
+
+on:
+  push:
+    paths: ['pc-cistic/**', '.github/workflows/pc-cistic-windows10.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows10:
+    strategy:
+      fail-fast: false
+      matrix:
+        cast: [ostatni, malware, cely-beh, aplikace]
+    name: ${{ matrix.cast }} (Windows 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    env:
+      ISO: https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso
+      ISO_SHA256: ef7312733a9f5d7d51cfa04ac497671995674ca5e1058d5164d6028f0938d668
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sestavení
+        working-directory: pc-cistic
+        run: |
+          dotnet build tests -c Release
+          mkdir -p "$RUNNER_TEMP/napln"
+          cp -r tests/bin/Release/net48 "$RUNNER_TEMP/napln/testy"
+          cp -r ~/.nuget/packages/xunit.runner.console/2.9.2/tools/net472 "$RUNNER_TEMP/napln/xunit"
+          cp src/bin/Release/net48/KlimaMonsterCistic.exe "$RUNNER_TEMP/napln/"
+      - name: Nástroje a instalace Windows
+        run: |
+          nproc; free -g | head -2; df -h / /mnt "$RUNNER_TEMP"
+          sudo chmod 666 /dev/kvm
+          (sudo apt-get -q update && sudo apt-get -qy install --no-install-recommends qemu-system-x86 qemu-utils genisoimage imagemagick) > apt.txt 2>&1 || { tail -20 apt.txt; exit 1; } &
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/7zip.exe" https://www.7-zip.org/a/7z2409-x64.exe
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/windows.iso" "$ISO"
+          echo "$ISO_SHA256  $RUNNER_TEMP/windows.iso" | sha256sum -c
+          wait $!
+      - name: Zkouška ve Windows 10
+        run: python3 pc-cistic/tests/win10/pocitac.py "$RUNNER_TEMP/windows.iso" "$RUNNER_TEMP/napln" ${{ matrix.cast }} "$GITHUB_WORKSPACE/vysledky"
+      - name: Snímky obrazovky do záznamu
+        if: always()
+        run: |
+          cd vysledky && mkdir -p male && for f in *.png; do convert "$f" -quality 85 "male/${f%.png}.jpg"; done
+          echo '=== SNIMKY'; tar -C male -c . | base64 -w 3000; echo '=== KONEC'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows10-${{ matrix.cast }}
+          path: vysledky/

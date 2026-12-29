@@ -111,8 +111,8 @@ namespace KlimaMonsterCistic.Tests
                 var written = File.Exists(file);
                 var watch = Stopwatch.StartNew();
                 var result = Malware.Defender(Context(), round == 1, "-ScanType 3 -File \"" + folder + "\"", TimeSpan.FromMinutes(20));
-                // Stav Pozor: aplikace správně upozorňuje na výjimku pro provjobd.exe.
-                if (result.Threats < 1 || result.State != StepState.Warning || !result.Summary.StartsWith("Nalezeno a zneškodněno") || File.Exists(file)) failures++;
+                // Stav Pozor na GitHubu: aplikace správně upozorňuje na výjimku pro provjobd.exe.
+                if (result.Threats < 1 || result.State != (GitHubHelperRuns ? StepState.Warning : StepState.Done) || !result.Summary.StartsWith("Nalezeno a zneškodněno") || File.Exists(file)) failures++;
                 log += "\n\nPokus " + round + ": soubor před kontrolou " + written + ", po kontrole " + File.Exists(file) + ", " +
                     watch.Elapsed.TotalSeconds.ToString("0") + " s, výjimky teď: " + string.Join(", ", Malware.Exclusions() ?? new List<string> { "nejdou přečíst" }) +
                     "\n" + result.State + ": " + result.Summary + "\n" + string.Join("\n", result.Details);
@@ -120,6 +120,8 @@ namespace KlimaMonsterCistic.Tests
             Note("defender", log);
             Assert.True(failures == 0, log);
         }
+
+        private static bool GitHubHelperRuns => Process.GetProcesses().Any(p => p.ProcessName.StartsWith("provjobd"));
 
         /// <summary>
         /// Počítače GitHubu mají z kontroly vyloučené celé disky, domácí počítače ne. Po odebrání výjimek ale
@@ -130,13 +132,13 @@ namespace KlimaMonsterCistic.Tests
         private static string RemoveExclusions()
         {
             var cleared = Proc.PowerShell("$p = Get-MpPreference; " +
-                "Add-MpPreference -ExclusionPath (@(Get-Process provjobd* | ForEach-Object { $_.Path; (Get-Item -LiteralPath $_.Path).FullName }) + 'C:\\Users\\*\\AppData\\Local\\Temp\\provjobd.exe*' | Select-Object -Unique); " +
+                "if (Get-Process provjobd*) { Add-MpPreference -ExclusionPath (@(Get-Process provjobd* | ForEach-Object { $_.Path; (Get-Item -LiteralPath $_.Path).FullName }) + 'C:\\Users\\*\\AppData\\Local\\Temp\\provjobd.exe*' | Select-Object -Unique) }; " +
                 "$old = @($p.ExclusionPath | Where-Object { $_ -and $_ -notlike '*provjobd*' }); if ($old) { Remove-MpPreference -ExclusionPath $old }; " +
                 "if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }; " +
                 "if ($p.ExclusionExtension) { Remove-MpPreference -ExclusionExtension $p.ExclusionExtension }", TimeSpan.FromMinutes(2), CancellationToken.None);
             Assert.True(cleared.Ok, cleared.Output);
             var left = Malware.Exclusions();
-            Assert.True(left?.Count > 0 && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
+            Assert.True(left != null && left.Count > 0 == GitHubHelperRuns && left.All(e => e.Contains("provjobd")), "Zbylé výjimky: " + string.Join(", ", left ?? new List<string>()));
             var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "kontrola-vyjimek");
             Directory.CreateDirectory(path);
             var log = "";

@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-11-arm]
+        os: [windows-latest, windows-2022, windows-11-arm]
         # Části na sobě nezávisí a každá má vlastní čistý počítač. Poslední bere všechno, co nevybraly předchozí.
         cast:
           - { nazev: okno, testy: 'FullyQualifiedName~WindowTests' }
