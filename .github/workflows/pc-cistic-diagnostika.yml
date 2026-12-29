@@ -1,4 +1,4 @@
-# Dočasné: proč aplikace nevidí nový bod obnovení.
+# Dočasné: zastavuje se virtuální počítač kvůli aplikaci, nebo i bez ní?
 name: Diagnostika
 
 on:
@@ -9,40 +9,28 @@ permissions:
   contents: read
 
 jobs:
-  github:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm]
-        kolikrat: [1]
-    name: nalezy ${{ matrix.os }} ${{ matrix.kolikrat }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File .github\diagnostika\nalezy.ps1 -Out nalezy.txt
-        shell: cmd
-      - run: Write-Host '=== VYPIS'; Get-Content nalezy.txt -Encoding utf8; Write-Host '=== KONEC'
-        shell: pwsh
-        if: always()
   windows10:
     strategy:
       fail-fast: false
       matrix:
-        kolikrat: [1]
-    name: nalezy Windows 10 ${{ matrix.kolikrat }}
+        co: [aplikace, kontrola]
+        kolikrat: [1, 2, 3, 4, 5, 6]
+    name: ${{ matrix.co }} ${{ matrix.kolikrat }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     env:
       ISO: https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66750/19045.2006.220908-0225.22h2_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso
     steps:
       - uses: actions/checkout@v4
       - run: |
           sudo chmod 666 /dev/kvm
-          mkdir -p "$RUNNER_TEMP/napln" && cp .github/diagnostika/nalezy.ps1 "$RUNNER_TEMP/napln/" && cp .github/diagnostika/zkouska.ps1 pc-cistic/tests/win10/zkouska.ps1
+          cp .github/diagnostika/pocitac.py pc-cistic/tests/win10/pocitac.py
+          dotnet build pc-cistic/src -c Release
+          mkdir -p "$RUNNER_TEMP/napln" && cp pc-cistic/src/bin/Release/net48/KlimaMonsterCistic.exe "$RUNNER_TEMP/napln/"
+          if [ "${{ matrix.co }}" = kontrola ]; then cp .github/diagnostika/zkouska.ps1 pc-cistic/tests/win10/zkouska.ps1; fi
           (sudo apt-get -q update && sudo apt-get -qy install --no-install-recommends qemu-system-x86 qemu-utils genisoimage) > apt.txt 2>&1 &
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/7zip.exe" https://www.7-zip.org/a/7z2409-x64.exe
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/putty.msi" https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/windows.iso" "$ISO"
           wait $!
-          python3 pc-cistic/tests/win10/pocitac.py "$RUNNER_TEMP/windows.iso" "$RUNNER_TEMP/napln" aplikace "$GITHUB_WORKSPACE/vysledky"
-      - run: echo '=== VYPIS'; cat vysledky/nalezy.txt; echo; echo '=== KONEC'
-        if: always()
+      - run: timeout 1500 python3 pc-cistic/tests/win10/pocitac.py "$RUNNER_TEMP/windows.iso" "$RUNNER_TEMP/napln" aplikace "$GITHUB_WORKSPACE/vysledky"
