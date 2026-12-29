@@ -60,7 +60,12 @@ namespace KlimaMonsterCistic.Core
         public static StepResult RestorePoint(StepContext context)
         {
             const int ModifySettings = 12, BeginSystemChange = 100;
-            const string failed = "Bod obnovení nevznikl, protože je ve Windows vypnutá Ochrana systému.";
+            // Vypnutou Ochranu systému Windows při vytváření nehlásí, volání skončí jako úspěšné.
+            var protection = Convert.ToInt32(Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", "RPSessionInterval", 0) ?? 0) != 0;
+            var failed = protection
+                ? "Windows bod obnovení nevytvořily, i když je Ochrana systému zapnutá."
+                : "Bod obnovení nevznikl, protože je ve Windows vypnutá Ochrana systému.";
             try
             {
                 using (var restore = new ManagementClass(@"root\default", "SystemRestore", null))
@@ -70,10 +75,12 @@ namespace KlimaMonsterCistic.Core
                     if (code != 0) return StepResult.Warn(failed);
                 }
                 // Windows vytvoří nejvýš jeden bod za 24 hodin a další pokusy mlčky ignoruje.
-                var newest = Malware.Query(@"root\default", "SELECT CreationTime FROM SystemRestore")
+                // Nový bod se v seznamu objeví až pár sekund po vytvoření.
+                bool Recent(DateTime created) => created > DateTime.Now.AddHours(-25);
+                var newest = Malware.Retry(() => Malware.Query(@"root\default", "SELECT CreationTime FROM SystemRestore")
                     .Select(p => ManagementDateTimeConverter.ToDateTime((string)p["CreationTime"]))
-                    .DefaultIfEmpty(DateTime.MinValue).Max();
-                return newest > DateTime.Now.AddHours(-25)
+                    .DefaultIfEmpty(DateTime.MinValue).Max(), Recent, TimeSpan.FromSeconds(protection ? 60 : 5), context.Cancel);
+                return Recent(newest)
                     ? StepResult.Ok("K dispozici je bod obnovení z " + newest.ToString("d. M. yyyy H:mm") + ".")
                     : StepResult.Warn(failed);
             }

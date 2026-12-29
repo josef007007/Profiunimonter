@@ -187,6 +187,8 @@ namespace KlimaMonsterCistic.Tests
         public void WholePlanRunsUnattended()
         {
             Note("vyjimky", RemoveExclusions()); // jako na domácím počítači, kde Defender hlídá všechno
+            // Ochrana systému bývá na čistých Windows vypnutá a Windows Server ji nemá vůbec.
+            var protection = Proc.PowerShell("Enable-ComputerRestore -Drive 'C:\\' -ErrorAction Stop", TimeSpan.FromMinutes(2), CancellationToken.None).Ok;
             var plan = WholePlan();
 
             var watch = Stopwatch.StartNew();
@@ -198,6 +200,7 @@ namespace KlimaMonsterCistic.Tests
             Note("cely-beh", report + "\nČas od začátku:\n" + string.Join("\n", times));
             Assert.DoesNotContain(report.Steps, step => step.State == StepState.Failed || step.State == StepState.Waiting);
             Assert.True(File.Exists(report.FilePath));
+            Assert.Equal(protection ? StepState.Done : StepState.Warning, report.Steps.Single(step => step.Title == "Bod obnovení Windows").State);
 
             // Naplánovaná úloha musí opravdu doběhnout pod účtem SYSTEM a napsat zprávu.
             Assert.True(Schedule.Exists);

@@ -41,7 +41,6 @@ function Run-Tests {
         'cely-beh' { '-method', "$class.WholePlanRunsUnattended" }
         default { '-nomethod', "$class.DefenderFindsAndRemovesTestVirus", '-nomethod', "$class.WholePlanRunsUnattended" }
     }
-    if ($part -eq 'cely-beh') { Enable-ComputerRestore -Drive 'C:\' }
     if ($part -eq 'ostatni') { Install-Programs }
     & C:\zkouska\xunit\xunit.console.exe C:\zkouska\testy\KlimaMonsterCistic.Tests.dll -noshadow -xml C:\zkouska\testy.xml @filter | Out-Null
     foreach ($file in Get-ChildItem C:\zkouska\testy.xml, C:\zkouska\zaznamy\*, C:\zkouska\snimky\* -ErrorAction SilentlyContinue) { Send-File $file.FullName }
