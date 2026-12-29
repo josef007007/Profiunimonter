@@ -18,6 +18,10 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIMIT = 80 * 60
+# Bez úplné sady doplňků pro Windows se virtuální počítač na strojích GitHubu občas zastavil,
+# i při instalaci Windows: všechny procesory jely naplno a disk stál.
+CPU = ('host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time,hv_vpindex,hv_runtime,hv_synic,hv_stimer,'
+       'hv_tlbflush,hv_ipi,hv_frequencies,hv_reset')
 KEYS = {':': ['shift', 'semicolon'], '\\': ['backslash'], '.': ['dot'], ' ': ['spc'], '-': ['minus']}
 
 
@@ -84,7 +88,7 @@ def main(iso, load, part, results):
     memory = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') >> 30
     machine = subprocess.Popen([
         'qemu-system-x86_64', '-machine', 'q35,accel=kvm', '-smp', str(os.cpu_count()), '-m', '%dG' % (8 if memory > 12 else 4),
-        '-cpu', 'host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time', '-rtc', 'base=utc', '-display', 'none', '-vga', 'std',
+        '-cpu', CPU, '-rtc', 'base=utc', '-display', 'none', '-vga', 'std',
         '-qmp', 'unix:%s,server=on,wait=off' % control, '-device', 'qemu-xhci', '-device', 'usb-tablet',
         '-netdev', 'user,id=net', '-device', 'e1000e,netdev=net',
         # Disk se hlásí jako klasický s otáčkami, takže se vyzkouší i skutečná defragmentace.
@@ -156,14 +160,18 @@ def main(iso, load, part, results):
             fields = f.read().rsplit(')', 1)[1].split()
         return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK')
 
-    started, busy = time.time(), 0
+    started, busy, size, stopped = time.time(), 0, 0, 0
     while not done.wait(60) and machine.poll() is None and time.time() - started < LIMIT:
         minute = int(time.time() - started) // 60
-        # Stojící počítač se pozná podle toho, že nepřibývá disk ani práce procesoru.
         before, busy = busy, processor_time()
+        old_size, size = size, os.stat(disk).st_blocks
         log('%d min, disk %.2f GB, procesor %d s za minutu, stav %s' % (
-            minute, os.stat(disk).st_blocks / 2 ** 21, busy - before, monitor('query-status')['status']))
+            minute, size / 2 ** 21, busy - before, monitor('query-status')['status']))
         photo('prubezne-%02d' % minute)
+        stopped = stopped + 1 if size == old_size and busy - before > 55 * os.cpu_count() else 0
+        if stopped == 4:
+            end.update(state='chyba', text='Virtuální počítač se zastavil, procesory jedou naplno a disk stojí.')
+            break
     if machine.poll() is None:
         photo('zz-konec')
         machine.kill()

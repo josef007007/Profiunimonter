@@ -1,4 +1,4 @@
-# Dočasné: zastavuje se virtuální počítač kvůli aplikaci, nebo i bez ní?
+# Dočasné: přestal se virtuální počítač s novým nastavením zastavovat?
 name: Diagnostika
 
 on:
@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        co: [aplikace, kontrola]
-        kolikrat: [1, 2, 3, 4, 5, 6]
+        co: [aplikace]
+        kolikrat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     name: ${{ matrix.co }} ${{ matrix.kolikrat }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -24,10 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo chmod 666 /dev/kvm
-          cp .github/diagnostika/pocitac.py pc-cistic/tests/win10/pocitac.py
           dotnet build pc-cistic/src -c Release
           mkdir -p "$RUNNER_TEMP/napln" && cp pc-cistic/src/bin/Release/net48/KlimaMonsterCistic.exe "$RUNNER_TEMP/napln/"
-          if [ "${{ matrix.co }}" = kontrola ]; then cp .github/diagnostika/zkouska.ps1 pc-cistic/tests/win10/zkouska.ps1; fi
           (sudo apt-get -q update && sudo apt-get -qy install --no-install-recommends qemu-system-x86 qemu-utils genisoimage) > apt.txt 2>&1 &
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/7zip.exe" https://www.7-zip.org/a/7z2409-x64.exe
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/putty.msi" https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi
