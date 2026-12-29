@@ -54,5 +54,6 @@ logo, ikonu aplikace a obrázky úkonů kreslí `assets/vykresli.js`.
 
 Workflow `.github/workflows/pc-cistic.yml` aplikaci sestaví a spustí naostro na jednorázových počítačích
 s Windows Server a Windows 11. Workflow `pc-cistic-windows10.yml` nainstaluje zkušební Windows 10 do virtuálního
-počítače, pustí v nich stejné testy a aplikaci jednou projde myší jako uživatel (`tests/win10`). Testy, které skutečně mažou a odinstalovávají, se bez proměnné
-`KLIMAMONSTER_JEDNORAZOVY_POCITAC=1` přeskočí. Na vlastním počítači ji nenastavujte.
+počítače, pustí v nich stejné testy a aplikaci jednou projde myší jako uživatel (`tests/win10`).
+
+Testy, které skutečně mažou a odinstalovávají, se bez proměnné `KLIMAMONSTER_JEDNORAZOVY_POCITAC=1` přeskočí. Na vlastním počítači ji nenastavujte.
