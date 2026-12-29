@@ -26,6 +26,11 @@ function Describe {
     ) -join "`n"
 }
 
+function Install-Programs {
+    Start-Process C:\zkouska\7zip.exe /S -Wait
+    Start-Process msiexec '/i C:\zkouska\putty.msi /qn' -Wait
+}
+
 function Run-Tests {
     $env:KLIMAMONSTER_JEDNORAZOVY_POCITAC = '1'
     $env:KLIMAMONSTER_ZAZNAMY = 'C:\zkouska\zaznamy'
@@ -37,7 +42,7 @@ function Run-Tests {
         default { '-nomethod', "$class.DefenderFindsAndRemovesTestVirus", '-nomethod', "$class.WholePlanRunsUnattended" }
     }
     if ($part -eq 'cely-beh') { Enable-ComputerRestore -Drive 'C:\' }
-    if ($part -eq 'ostatni') { Start-Process C:\zkouska\7zip.exe /S -Wait }
+    if ($part -eq 'ostatni') { Install-Programs }
     & C:\zkouska\xunit\xunit.console.exe C:\zkouska\testy\KlimaMonsterCistic.Tests.dll -noshadow -xml C:\zkouska\testy.xml @filter | Out-Null
     foreach ($file in Get-ChildItem C:\zkouska\testy.xml, C:\zkouska\zaznamy\*, C:\zkouska\snimky\* -ErrorAction SilentlyContinue) { Send-File $file.FullName }
 }
@@ -75,7 +80,7 @@ function Run-App {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
     $script:desktop = [Windows.Automation.AutomationElement]::RootElement
     $script:screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    Start-Process C:\zkouska\7zip.exe /S -Wait
+    Install-Programs
     # Něco ke smazání, ať je na výsledku vidět práce: starý dočasný soubor smí zmizet, čerstvý musí zůstat.
     $old = "$env:TEMP\stary.tmp"; $new = "$env:TEMP\novy.tmp"
     [IO.File]::WriteAllBytes($old, (New-Object byte[] 50MB)); [IO.File]::WriteAllBytes($new, (New-Object byte[] 1MB))
@@ -126,6 +131,9 @@ function Run-App {
 }
 
 try {
+    # Po přihlášení chvíli trvá, než Windows ukážou plochu a rozběhnou služby.
+    while (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Sleep 2 }
+    Start-Sleep 30
     powercfg /change monitor-timeout-ac 0; powercfg /change standby-timeout-ac 0
     Send-Text 'pocitac.txt' (Describe)
     Photo '00-plocha'

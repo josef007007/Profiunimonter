@@ -37,6 +37,7 @@ jobs:
           sudo chmod 666 /dev/kvm
           (sudo apt-get -q update && sudo apt-get -qy install --no-install-recommends qemu-system-x86 qemu-utils genisoimage imagemagick) > apt.txt 2>&1 || { tail -20 apt.txt; exit 1; } &
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/7zip.exe" https://www.7-zip.org/a/7z2409-x64.exe
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/napln/putty.msi" https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/windows.iso" "$ISO"
           echo "$ISO_SHA256  $RUNNER_TEMP/windows.iso" | sha256sum -c
           wait $!
