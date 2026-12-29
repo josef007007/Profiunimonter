@@ -1,45 +1,26 @@
-﻿# Dočasné: co přesně Defender dělá s nálezem v čase, když ho sám hned neodstraní.
+﻿# Dočasné: co Windows vracejí při vytvoření bodu obnovení.
 param([string]$Out)
-$ErrorActionPreference = 'Continue'
 $log = New-Object Collections.Generic.List[string]
-function L($t) { $log.Add($t) }
-$p = Get-MpPreference
-if (Get-Process provjobd*) { Add-MpPreference -ExclusionPath 'C:\Users\*\AppData\Local\Temp\provjobd.exe*'; Get-Process provjobd* | ForEach-Object { Add-MpPreference -ExclusionPath $_.Path, (Get-Item -LiteralPath $_.Path).FullName } }
-$old = @($p.ExclusionPath | Where-Object { $_ }); if ($old) { Remove-MpPreference -ExclusionPath $old }
-Start-Sleep 10
-$tool = @(Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object { $_.Directory.CreationTime } -Descending)[0].FullName
-if (-not $tool) { $tool = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
-& $tool -SignatureUpdate | Out-Null
-$tool2 = @(Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object { $_.Directory.CreationTime } -Descending)[0].FullName
-if ($tool2) { $tool = $tool2 }
-Start-Sleep 5
-$s = Get-MpComputerStatus; L "$tool, produkt $($s.AMProductVersion), RTP $($s.RealTimeProtectionEnabled), IOAV $($s.IoavProtectionEnabled)"
-$w = [Diagnostics.Stopwatch]::StartNew(); $script:last = ''
-function State($file) {
-    $t = Get-MpThreat -ErrorAction SilentlyContinue | ForEach-Object { "hrozba aktivni=$($_.IsActive) spustena=$($_.DidThreatExecute)" }
-    $d = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { "$($_.Resources)" -like "*$file*" } | ForEach-Object { "nalez stav=$($_.ThreatStatusID) chyba=$($_.ThreatStatusErrorCode) akce=$($_.CleaningActionID) uspech=$($_.ActionSuccess) zdroj=$($_.DetectionSourceTypeID) dalsi=$($_.AdditionalActionsBitMask) naprava=$(if ($_.RemediationTime) { $_.RemediationTime.ToString('HH:mm:ss') })" }
-    $now = "soubor=$(Test-Path "C:\$file\eicar.com") | $($t -join ' + ') | $($d -join ' + ')"
-    if ($now -ne $script:last) { $script:last = $now; L ("    {0,6:0.0} s {1}" -f $w.Elapsed.TotalSeconds, $now) }
+$w = [Diagnostics.Stopwatch]::StartNew()
+function L($t) { $log.Add(("{0,6:0.0} s {1}" -f $w.Elapsed.TotalSeconds, $t)) }
+function Points($what) {
+    try { $a = @(Get-WmiObject -Namespace root\default -Query $what -ErrorAction Stop); L "  $what => $($a.Count): $(($a | ForEach-Object { "$($_.SequenceNumber)|$($_.CreationTime)|$($_.Description)|$($_.EventType)|$($_.RestorePointType)" }) -join ' ; ')" }
+    catch { L "  $what => CHYBA $($_.Exception.GetType().Name) $($_.Exception.Message)" }
 }
-function Watch($file, $seconds) { $end = $w.Elapsed.TotalSeconds + $seconds; while ($w.Elapsed.TotalSeconds -lt $end) { State $file; Start-Sleep -Milliseconds 700 } }
-$sig = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
-foreach ($round in 1..6) {
-    $file = "eicar-$round"; New-Item -ItemType Directory "C:\$file" -Force | Out-Null
-    $w.Restart(); L "`nKOLO $round $(Get-Date -Format HH:mm:ss)"
-    try { [IO.File]::WriteAllText("C:\$file\eicar.com", $sig) } catch { L "zapis: $($_.Exception.Message)" }
-    if ($round -eq 6) { L '  jen ochrana v realnem case, bez kontroly'; Watch $file 45; continue }
-    State $file
-    $text = & $tool -Scan -ScanType 3 -File "C:\$file" 2>&1 | Out-String
-    L ("  kontrola {0:0.0} s, kod {1}:`n      {2}" -f $w.Elapsed.TotalSeconds, $LASTEXITCODE, ($text.Trim() -replace '\r?\n', "`n      "))
-    if ($round -eq 1) { Watch $file 60; continue }
-    if ($round -eq 2) { L '  jen cekam'; Watch $file 60; continue }
-    if ($round -eq 3 -or $round -eq 5) { $r = Remove-MpThreat 2>&1 | Out-String; L "  Remove-MpThreat hned: $($r.Trim())"; Watch $file 40; continue }
-    L '  druha stejna kontrola'
-    $text = & $tool -Scan -ScanType 3 -File "C:\$file" 2>&1 | Out-String
-    L ("  kontrola {0:0.0} s, kod {1}:`n      {2}" -f $w.Elapsed.TotalSeconds, $LASTEXITCODE, ($text.Trim() -replace '\r?\n', "`n      ")); Watch $file 30
+function Settings { $k = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -ErrorAction SilentlyContinue; L "  registr: RPSessionInterval=$($k.RPSessionInterval) DisableSR=$($k.DisableSR) FirstRun=$($k.FirstRun) Frequency=$($k.SystemRestorePointCreationFrequency)" }
+function Create($name) {
+    try { $r = ([wmiclass]'\\.\root\default:SystemRestore').CreateRestorePoint($name, 12, 100); L "  CreateRestorePoint '$name' => $($r.ReturnValue)" }
+    catch { L "  CreateRestorePoint '$name' => CHYBA $($_.Exception.Message)" }
 }
-L "`nUDALOSTI"
-Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = (Get-Date).AddMinutes(-20); Id = 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119, 5007, 2000, 2010 } -ErrorAction SilentlyContinue | Where-Object Id -notin 5007 | Sort-Object TimeCreated | ForEach-Object {
-    $m = $_.Message; $f = foreach ($k in 'Path', 'Detection Source', 'Action', 'Action Status', 'Error Code') { if ($m -match "(?m)^\s*${k}:\s*(.+)$") { "$k=$($Matches[1].Trim())" } }
-    L "$($_.TimeCreated.ToString('HH:mm:ss')) id=$($_.Id) $($f -join '; ')" }
+L (Get-CimInstance Win32_OperatingSystem).Caption
+L 'PRED ZAPNUTIM'; Settings; Points 'SELECT * FROM SystemRestore'; Create 'vypnuto'; Points 'SELECT CreationTime FROM SystemRestore'
+L 'ZAPNUTI'; try { Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop; L '  zapnuto' } catch { L "  CHYBA $_" }
+Settings; L "  $((vssadmin list shadowstorage | Out-String).Trim() -replace '\s+', ' ')"
+Create 'prvni'
+foreach ($i in 1..12) { Points 'SELECT CreationTime FROM SystemRestore'; if ($i -eq 1) { Points 'SELECT * FROM SystemRestore' }; Start-Sleep 3 }
+Points 'SELECT * FROM SystemRestore'
+Create 'druhy'; Points 'SELECT * FROM SystemRestore'
+try { L "  Get-ComputerRestorePoint: $((Get-ComputerRestorePoint -ErrorAction Stop | Out-String).Trim() -replace '\s+', ' ')" } catch { L "  CHYBA $_" }
+Settings; L "  $((vssadmin list shadowstorage | Out-String).Trim() -replace '\s+', ' ')"; L "  $((vssadmin list shadows | Out-String).Trim() -replace '\s+', ' ')"
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'System Restore', 'VSS'; StartTime = (Get-Date).AddMinutes(-15) } -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object { L "  udalost $($_.TimeCreated.ToString('HH:mm:ss')) $($_.ProviderName) $($_.Id) $(($_.Message -replace '\s+', ' ') | ForEach-Object { $_.Substring(0, [Math]::Min(250, $_.Length)) })" }
 [IO.File]::WriteAllText($Out, ($log -join "`n"), (New-Object Text.UTF8Encoding $false))
