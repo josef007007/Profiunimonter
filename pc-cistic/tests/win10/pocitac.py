@@ -151,10 +151,18 @@ def main(iso, load, part, results):
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 8123), Requests)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    started = time.time()
+    def processor_time():
+        with open('/proc/%d/stat' % machine.pid) as f:
+            fields = f.read().rsplit(')', 1)[1].split()
+        return (int(fields[11]) + int(fields[12])) / os.sysconf('SC_CLK_TCK')
+
+    started, busy = time.time(), 0
     while not done.wait(60) and machine.poll() is None and time.time() - started < LIMIT:
         minute = int(time.time() - started) // 60
-        log('%d min, disk %.1f GB' % (minute, os.stat(disk).st_blocks / 2 ** 21))
+        # Stojící počítač se pozná podle toho, že nepřibývá disk ani práce procesoru.
+        before, busy = busy, processor_time()
+        log('%d min, disk %.2f GB, procesor %d s za minutu, stav %s' % (
+            minute, os.stat(disk).st_blocks / 2 ** 21, busy - before, monitor('query-status')['status']))
         photo('prubezne-%02d' % minute)
     if machine.poll() is None:
         photo('zz-konec')
